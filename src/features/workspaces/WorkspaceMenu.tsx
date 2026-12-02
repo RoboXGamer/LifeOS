@@ -1,5 +1,4 @@
 import { For, Show, createSignal } from "solid-js";
-import { Link } from "@tanstack/solid-router";
 import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
 import Avatar from "../../Avatar";
@@ -141,10 +140,10 @@ export function WorkspaceMenu() {
 
           <footer>
             <Show when={profile()?.isAnonymous}>
-              <Link to="/app/login" onClick={() => setOpen(false)}>
+              <a href="/app/login" onClick={() => setOpen(false)}>
                 <Icon name="user" size={16} />
                 Log in
-              </Link>
+              </a>
             </Show>
             <button
               type="button"

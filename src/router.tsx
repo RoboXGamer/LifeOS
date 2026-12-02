@@ -1,10 +1,5 @@
-import {
-  Outlet,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  redirect,
-} from "@tanstack/solid-router";
+import { createRouter, defineRoutes, useNavigate } from "@solidjs/router";
+import { onSettled } from "solid-js";
 import App from "./App";
 import { LandingPage } from "./LandingPage";
 import AreaDetail from "./pages/AreaDetail";
@@ -16,7 +11,7 @@ import Search from "./pages/Search";
 import Tags from "./pages/Tags";
 import Today from "./pages/Today";
 import Upcoming from "./pages/Upcoming";
-import { NotFoundPage, RouteErrorPage } from "./pages/Placeholder";
+import { NotFoundPage } from "./pages/Placeholder";
 
 export type ItemPanelMode = "view" | "edit" | "create" | "archived";
 
@@ -29,133 +24,31 @@ export interface AppRouteSearch {
   q?: string;
 }
 
-function validateAppSearch(search: Record<string, unknown>): AppRouteSearch {
-  const modes: ItemPanelMode[] = ["view", "edit", "create", "archived"];
-  return {
-    item: typeof search.item === "string" ? search.item : undefined,
-    mode: modes.includes(search.mode as ItemPanelMode)
-      ? (search.mode as ItemPanelMode)
-      : undefined,
-    parent: typeof search.parent === "string" ? search.parent : undefined,
-    area: typeof search.area === "string" ? search.area : undefined,
-    date: typeof search.date === "string" ? search.date : undefined,
-    q: typeof search.q === "string" ? search.q : undefined,
-  };
+function AppHome() {
+  const navigate = useNavigate();
+  onSettled(() => navigate("/app/areas", { replace: true }));
+  return null;
 }
 
-const rootRoute = createRootRoute({
-  component: Outlet,
-  notFoundComponent: NotFoundPage,
-  errorComponent: (props) => <RouteErrorPage error={props.error} />,
-});
-
-const landingRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  component: LandingPage,
-});
-
-const appRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/app",
-  component: App,
-});
-
-const appIndexRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/",
-  beforeLoad: () => {
-    throw redirect({ to: "/app/areas" });
+const routes = defineRoutes([
+  { path: "/", component: LandingPage },
+  {
+    path: "/app",
+    component: App,
+    children: [
+      { path: "/", component: AppHome },
+      { path: "/areas", component: Areas },
+      { path: "/areas/:areaId", component: AreaDetail },
+      { path: "/areas/:areaId/calendar", component: AreaCalendar },
+      { path: "/today", component: Today },
+      { path: "/upcoming", component: Upcoming },
+      { path: "/tags", component: Tags },
+      { path: "/archive", component: Archive },
+      { path: "/login", component: Login },
+      { path: "/search", component: Search },
+    ],
   },
-});
-
-const areasRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/areas",
-  validateSearch: validateAppSearch,
-  component: Areas,
-});
-
-const areaRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/areas/$areaId",
-  validateSearch: validateAppSearch,
-  component: AreaDetail,
-});
-
-const areaCalendarRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/areas/$areaId/calendar",
-  validateSearch: validateAppSearch,
-  component: AreaCalendar,
-});
-
-const todayRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/today",
-  validateSearch: validateAppSearch,
-  component: Today,
-});
-
-const upcomingRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/upcoming",
-  validateSearch: validateAppSearch,
-  component: Upcoming,
-});
-
-const tagsRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/tags",
-  validateSearch: validateAppSearch,
-  component: Tags,
-});
-
-const archiveRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/archive",
-  validateSearch: validateAppSearch,
-  component: Archive,
-});
-
-const loginRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/login",
-  validateSearch: validateAppSearch,
-  component: Login,
-});
-
-const searchRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/search",
-  validateSearch: validateAppSearch,
-  component: Search,
-});
-
-const routeTree = rootRoute.addChildren([
-  landingRoute,
-  appRoute.addChildren([
-    appIndexRoute,
-    areasRoute,
-    areaRoute,
-    areaCalendarRoute,
-    todayRoute,
-    upcomingRoute,
-    tagsRoute,
-    archiveRoute,
-    loginRoute,
-    searchRoute,
-  ]),
+  { path: "*404", component: NotFoundPage },
 ]);
 
-export const router = createRouter({
-  routeTree,
-  defaultPreload: "intent",
-  scrollRestoration: true,
-});
-
-declare module "@tanstack/solid-router" {
-  interface Register {
-    router: typeof router;
-  }
-}
+export const Router = createRouter({ routes });

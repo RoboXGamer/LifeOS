@@ -13,23 +13,23 @@
     "ready": "pnpm run format:check && pnpm run build"
   },
   "dependencies": {
-    "@convex-dev/better-auth": "0.12.5",
-    "@solid-primitives/refs": "3.0.0-next.0",
-    "@solidjs/meta": "0.30.0-next.0",
-    "@solidjs/web": "2.0.0-beta.29",
-    "@tanstack/solid-router": "2.0.0-beta.28",
-    "better-auth": "1.6.15",
-    "convex": "^1.42.2",
-    "lucide-static": "^1.24.0",
-    "nanoid": "^5.1.16",
-    "solid-js": "2.0.0-beta.29",
-    "zod": "4.4.3"
+    "@convex-dev/better-auth": "0.13.1",
+    "@solid-primitives/refs": "3.0.0",
+    "@solidjs/meta": "2.0.0",
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.4",
+    "better-auth": "1.7.29",
+    "convex": "^1.51.0",
+    "lucide-static": "^1.85.0",
+    "nanoid": "6.0.2",
+    "solid-js": "2.0.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.1.0",
-    "prettier": "3.6.2",
-    "typescript": "~6.0.2",
-    "vite": "^8.1.1",
-    "vite-plugin-solid": "3.0.0-next.21"
+    "@solidjs/vite-plugin": "3.0.1",
+    "@types/node": "^26.6.11",
+    "prettier": "3.10.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.1"
   }
 }

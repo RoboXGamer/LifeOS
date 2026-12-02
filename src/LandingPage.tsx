@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/solid-router";
 import { For, Show, createSignal } from "solid-js";
 import { api } from "../convex/_generated/api";
 import { Icon, type IconName } from "./components/Icon";
@@ -301,9 +300,9 @@ export function LandingPage() {
                   Your early-access spot is saved. We’ll keep you in the loop as
                   Life OS gets ready for launch.
                 </p>
-                <Link class="landing-secondary" to="/app/areas">
+                <a class="landing-secondary" href="/app/areas">
                   Explore the working preview <span aria-hidden="true">→</span>
-                </Link>
+                </a>
               </div>
             )}
           </Show>

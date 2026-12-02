@@ -9,7 +9,6 @@ import {
   untrack,
 } from "solid-js";
 import { Portal } from "@solidjs/web";
-import { Link } from "@tanstack/solid-router";
 import { nanoid } from "nanoid";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
@@ -260,10 +259,9 @@ export default function Areas() {
                       if (itemId) moveInboxItem(itemId, area()._id);
                     }}
                   >
-                    <Link
+                    <a
                       class="area-card-link"
-                      to="/app/areas/$areaId"
-                      params={{ areaId: area()._id }}
+                      href={`/app/areas/${area()._id}`}
                       aria-label={`Open ${area().name}`}
                     />
                     <div class="deco">

@@ -1,47 +1,26 @@
-import { useNavigate, useRouterState } from "@tanstack/solid-router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import type { AppRouteSearch, ItemPanelMode } from "../../router";
 
+function toQueryString(search: AppRouteSearch): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (typeof value === "string" && value.length > 0) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 export function useItemPanelRoute() {
-  const location = useRouterState({ select: (state) => state.location });
+  const location = useLocation();
   const navigate = useNavigate();
-  const search = () => location().search as AppRouteSearch;
+  const search = () => location.query as AppRouteSearch;
 
   const update = (next: AppRouteSearch, replace = false) => {
     const merged = { ...next, q: search().q };
-    const pathname = location().pathname;
-    const areaMatch = /^\/app\/areas\/([^/]+)$/.exec(pathname);
-    const calendarMatch = /^\/app\/areas\/([^/]+)\/calendar$/.exec(pathname);
-
-    if (calendarMatch) {
-      void navigate({
-        to: "/app/areas/$areaId/calendar",
-        params: { areaId: calendarMatch[1] },
-        search: merged,
-        replace,
-      });
-      return;
-    }
-    if (areaMatch) {
-      void navigate({
-        to: "/app/areas/$areaId",
-        params: { areaId: areaMatch[1] },
-        search: merged,
-        replace,
-      });
-      return;
-    }
-
-    const routes = [
-      "/app/areas",
-      "/app/today",
-      "/app/upcoming",
-      "/app/tags",
-      "/app/archive",
-      "/app/login",
-      "/app/search",
-    ] as const;
-    const target = routes.find((route) => route === pathname) ?? "/app/areas";
-    void navigate({ to: target, search: merged, replace });
+    navigate(`${location.pathname}${toQueryString(merged)}`, {
+      replace,
+      scroll: false,
+    });
   };
 
   const openItem = (itemId: string, mode: ItemPanelMode = "view") =>

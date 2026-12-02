@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { useNavigate } from "@tanstack/solid-router";
+import { useNavigate } from "@solidjs/router";
 import { Icon } from "../../Icon";
 import { useItems } from "./context";
 import { useItemPanelRoute } from "./routing";
@@ -33,7 +33,7 @@ export function SearchPanel(props: { onClose: () => void }) {
   const viewAll = () => {
     const query = input().trim();
     props.onClose();
-    void navigate({ to: "/app/search", search: { q: query } });
+    void navigate(`/app/search?q=${encodeURIComponent(query)}`);
   };
 
   return (

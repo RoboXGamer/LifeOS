@@ -1,14 +1,17 @@
+import { Errored } from "solid-js";
 import { render } from "@solidjs/web";
 import "./index.css";
-import { RouterProvider } from "@tanstack/solid-router";
 import { ConvexProvider, convex } from "./convex";
-import { router } from "./router";
+import { Router } from "./router";
+import { RouteErrorPage } from "./pages/Placeholder";
 
 const root = document.getElementById("root");
 render(
   () => (
     <ConvexProvider client={convex}>
-      <RouterProvider router={router} />
+      <Errored fallback={(error) => <RouteErrorPage error={error()} />}>
+        <Router>{(props) => props.children}</Router>
+      </Errored>
     </ConvexProvider>
   ),
   root!,

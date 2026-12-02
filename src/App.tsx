@@ -1,7 +1,14 @@
-import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+  type ParentProps,
+} from "solid-js";
 import "./App.css";
 import { Icon } from "./Icon.tsx";
-import { Outlet, Link, useLocation } from "@tanstack/solid-router";
+import { useLocation, type RouteSectionProps } from "@solidjs/router";
 import { WorkspaceProvider } from "./features/workspaces/context";
 import { WorkspaceMenu } from "./features/workspaces/WorkspaceMenu";
 import { ItemProvider } from "./features/items/context";
@@ -10,7 +17,6 @@ import { ItemInspector } from "./features/items/ItemInspector";
 import { SearchPanel } from "./features/items/SearchPanel";
 import { useItemPanelRoute } from "./features/items/routing";
 import { AuthProvider } from "./auth/context";
-import type { AppRouteSearch } from "./router";
 
 const navItems = [
   { id: "areas", label: "Areas", icon: "grid" },
@@ -20,19 +26,19 @@ const navItems = [
   { id: "archive", label: "Archive", icon: "archive" },
 ] as const;
 
-function App() {
+function App(props: RouteSectionProps) {
   return (
     <AuthProvider>
       <WorkspaceProvider>
         <ItemProvider>
-          <AppShell />
+          <AppShell>{props.children}</AppShell>
         </ItemProvider>
       </WorkspaceProvider>
     </AuthProvider>
   );
 }
 
-function AppShell() {
+function AppShell(props: ParentProps) {
   const desktopMedia = window.matchMedia("(min-width: 681px)");
   const [desktopShell, setDesktopShell] = createSignal(desktopMedia.matches);
   const desktopInboxOpen =
@@ -42,11 +48,11 @@ function AppShell() {
   const [searchOpen, setSearchOpen] = createSignal(false);
   const location = useLocation();
   const itemPanel = useItemPanelRoute();
-  const inspectorOpen = () => !!(location().search as AppRouteSearch).mode;
+  const inspectorOpen = () => !!location.query.mode;
   const navActive = (id: (typeof navItems)[number]["id"]) =>
     id === "areas"
-      ? location().pathname.startsWith("/app/areas")
-      : location().pathname === `/app/${id}`;
+      ? location.pathname.startsWith("/app/areas")
+      : location.pathname === `/app/${id}`;
   const closeInbox = (returnFocus = true) => {
     toggleInbox(false);
     if (returnFocus) {
@@ -141,15 +147,15 @@ function AppShell() {
             <hr class="nav-sep" />
             <For each={navItems}>
               {(item) => (
-                <Link
+                <a
                   class={[`nav-button${navActive(item.id) ? " active" : ""}`]}
                   aria-label={item.label}
                   title={item.label}
-                  to={`/app/${item.id}`}
+                  href={`/app/${item.id}`}
                   onClick={closeInboxForNavigation}
                 >
                   <Icon name={item.icon} size={22} />
-                </Link>
+                </a>
               )}
             </For>
           </nav>
@@ -162,9 +168,7 @@ function AppShell() {
             onClose={closeInbox}
           />
         </div>
-        <main class="main">
-          <Outlet />
-        </main>
+        <main class="main">{props.children}</main>
         <ItemInspector docked={desktopShell()} />
         <div id="area-inspector-host" class="area-inspector-host" />
         <Show when={searchOpen()}>

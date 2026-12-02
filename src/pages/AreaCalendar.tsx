@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { Link, useParams } from "@tanstack/solid-router";
+import { useParams } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { createQuery } from "../convex";
@@ -22,10 +22,10 @@ const addDays = (date: Date, amount: number) =>
 const startOfWeek = (date: Date) => addDays(date, -((date.getDay() + 6) % 7));
 
 export default function AreaCalendar() {
-  const params = useParams({ from: "/app/areas/$areaId/calendar" });
+  const params = useParams<{ areaId: string }>();
   const items = useItems();
   const panel = useItemPanelRoute();
-  const areaId = () => params().areaId as Id<"areas">;
+  const areaId = () => params.areaId as Id<"areas">;
   const area = () => items.areas().find((entry) => entry._id === areaId());
   const [view, setView] = createSignal<CalendarView>("week");
   const [anchor, setAnchor] = createSignal(new Date());
@@ -117,11 +117,9 @@ export default function AreaCalendar() {
     <section class="area-calendar-page">
       <header class="calendar-product-header">
         <div class="area-breadcrumb">
-          <Link to="/app/areas">Areas</Link>
+          <a href="/app/areas">Areas</a>
           <Icon name="chevronRight" size={14} />
-          <Link to="/app/areas/$areaId" params={{ areaId: areaId() }}>
-            {area()?.name ?? "Area"}
-          </Link>
+          <a href={`/app/areas/${areaId()}`}>{area()?.name ?? "Area"}</a>
           <Icon name="chevronRight" size={14} />
           <span>Calendar</span>
         </div>

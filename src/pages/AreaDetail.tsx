@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { Link, useParams } from "@tanstack/solid-router";
+import { useParams } from "@solidjs/router";
 import type { Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { Icon, type IconName } from "../Icon";
@@ -20,7 +20,7 @@ const types: Array<ItemType | "All"> = [
 ];
 
 export default function AreaDetail() {
-  const params = useParams({ from: "/app/areas/$areaId" });
+  const params = useParams<{ areaId: string }>();
   const items = useItems();
   const panel = useItemPanelRoute();
   const [search, setSearch] = createSignal("");
@@ -29,7 +29,7 @@ export default function AreaDetail() {
   const [editingArea, setEditingArea] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const updateAreaMutation = createMutation(api.areas.update);
-  const areaId = () => params().areaId as Id<"areas">;
+  const areaId = () => params.areaId as Id<"areas">;
   const area = () => items.areas().find((entry) => entry._id === areaId());
   const allAreaItems = () =>
     items.activeItems.filter((item) => item.areaId === areaId());
@@ -87,7 +87,7 @@ export default function AreaDetail() {
           <>
             <header class="area-detail-topbar">
               <div class="area-breadcrumb">
-                <Link to="/app/areas">Areas</Link>
+                <a href="/app/areas">Areas</a>
                 <Icon name="chevronRight" size={14} />
                 <span>{currentArea().name}</span>
               </div>
@@ -95,12 +95,9 @@ export default function AreaDetail() {
                 <button type="button" onClick={openAreaEditor}>
                   <Icon name="edit" size={17} /> Edit Area
                 </button>
-                <Link
-                  to="/app/areas/$areaId/calendar"
-                  params={{ areaId: areaId() }}
-                >
+                <a href={`/app/areas/${areaId()}/calendar`}>
                   <Icon name="calendar" size={17} /> Calendar
-                </Link>
+                </a>
                 <button
                   type="button"
                   class="primary-action"
@@ -249,7 +246,7 @@ function AreaUnavailable() {
       </span>
       <h3>Area unavailable</h3>
       <p>This Area may have been archived or removed.</p>
-      <Link to="/app/areas">Return to Areas</Link>
+      <a href="/app/areas">Return to Areas</a>
     </div>
   );
 }

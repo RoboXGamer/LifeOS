@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { useNavigate, useRouterState } from "@tanstack/solid-router";
+import { useSearchParams } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import { Icon } from "../Icon";
 import { createQuery } from "../convex";
@@ -11,7 +11,6 @@ import {
 } from "../features/items/context";
 import { useItemPanelRoute } from "../features/items/routing";
 import { useWorkspaces } from "../features/workspaces/context";
-import type { AppRouteSearch } from "../router";
 import "./Retrieval.css";
 
 const types: Array<ItemType | "All"> = [
@@ -27,9 +26,8 @@ export default function Search() {
   const items = useItems();
   const workspaces = useWorkspaces();
   const panel = useItemPanelRoute();
-  const navigate = useNavigate();
-  const location = useRouterState({ select: (state) => state.location });
-  const query = () => ((location().search as AppRouteSearch).q ?? "").trim();
+  const [searchParams, setSearchParams] = useSearchParams<{ q: string }>();
+  const query = () => (searchParams.q ?? "").trim();
   const [draft, setDraft] = createSignal(query());
   const [type, setType] = createSignal<ItemType | "All">("All");
   const titleResults = createQuery(
@@ -64,11 +62,7 @@ export default function Search() {
   };
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    void navigate({
-      to: "/app/search",
-      search: { q: draft().trim() },
-      replace: true,
-    });
+    setSearchParams({ q: draft().trim() }, { replace: true });
   };
 
   return (

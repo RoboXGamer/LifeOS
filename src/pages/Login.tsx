@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { Link, useNavigate } from "@tanstack/solid-router";
+import { useNavigate } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import { authClient } from "../auth/client";
 import { createQuery, toError } from "../convex";
@@ -54,7 +54,7 @@ export default function Login() {
         }
       }
       authClient.$store.notify("$sessionSignal");
-      void navigate({ to: "/app/areas", replace: true });
+      void navigate("/app/areas", { replace: true });
     } catch (reason) {
       setError(toError(reason).message);
     } finally {
@@ -73,7 +73,7 @@ export default function Login() {
             <p>
               Your Life OS belongs to @{profile()?.username ?? "your account"}.
             </p>
-            <Link to="/app/areas">Return to Areas</Link>
+            <a href="/app/areas">Return to Areas</a>
           </div>
         }
       >
