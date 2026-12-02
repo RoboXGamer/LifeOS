@@ -1,19 +1,14 @@
-# Life OS V1 scope — revision 2
+# Life OS V1 scope
 
-This is the authoritative V1 scope. It combines the product philosophy in
-[`VISION.md`](./VISION.md), the useful requirements preserved in
-[`V1_SCOPE.md`](./V1_SCOPE.md), and the decisions made for the new `draft3`
-implementation. The original scope remains unchanged as a historical record.
-
-The `draft2` application is a behavioral and UX reference only. Its centralized
-state management, local-storage architecture, oversized components, and styling
-must not be ported into `draft3`.
+This is the authoritative V1 scope. See the [vision](./VISION.md) for the
+product goal, the [user flow guide](./docs/user-flows.md) for current behavior,
+and the [launch plan](./PLAN.md) for remaining work.
 
 ## Product promise
 
-Life OS is a personal balance system, not a conventional todo app. It helps a
-person capture thoughts immediately, organize the important parts of life, and
-notice what is being unintentionally neglected.
+Life OS is a personal balance system. It helps a person capture thoughts
+immediately, organize the important parts of life, and notice what is being
+unintentionally neglected.
 
 The V1 test is:
 
@@ -28,8 +23,8 @@ The V1 test is:
 - Netlify hosts the production frontend.
 - Desktop web and mobile web receive equal UX attention.
 - Installable/offline PWA behavior is deferred until after the core V1 launch.
-- Authentication is optional at first interaction, but every session has a
-  cloud-backed anonymous identity.
+- Visitors can enter the app without signing up. New sessions receive a
+  cloud-backed anonymous identity automatically.
 
 ## Identity and account lifecycle
 
@@ -56,14 +51,16 @@ not ask for a separate display name. If Better Auth internally requires a name,
 the username may be mirrored into that field without creating a separate Life
 OS concept.
 
-Usernames are case-insensitive, validated, and changeable. Username changes
-have a server-enforced cooldown. Exact cooldown duration and prompt thresholds
-may be tuned without changing the domain model.
+Usernames are case-insensitive and validated. Convex provides a username-change
+mutation with a seven-day cooldown. Account controls for changing the username
+are tracked in the [launch plan](./PLAN.md#accounts-and-public-entry).
 
-Upgrading the current anonymous identity preserves its profile, Workspaces,
-Areas, Items, and Tags. If a person signs into an existing permanent account
-while anonymous data exists, the UI explicitly offers to import the anonymous
-Workspace or discard it; data is never silently merged or destroyed.
+Upgrading the current anonymous identity must preserve its profile,
+Workspaces, Areas, Items, and Tags. The launch requirement for signing in to an
+existing permanent account is an explicit choice to import anonymous data in
+separate Workspaces or confirm its deletion. The current sign-in UI describes
+preserving the anonymous Workspace separately. The explicit choice and account
+verification are tracked in the [launch plan](./PLAN.md#accounts-and-public-entry).
 
 Profiles have a `user` or `admin` role. The first administrator is bootstrapped
 manually once through the Convex dashboard after creating an account; no
@@ -71,9 +68,8 @@ first-admin environment variable is required.
 
 ## Workspaces
 
-A user owns multiple Workspaces. Collaboration, invitations, shared ownership,
-and membership roles are outside V1. Each Workspace therefore has one direct
-owner rather than a membership table.
+A user can own up to 100 Workspaces. Each Workspace has one direct owner.
+Collaboration, invitations, shared ownership, and membership roles are outside V1.
 
 Every new anonymous or permanent profile always receives a default Workspace,
 so application queries never depend on an absent Workspace. The user can rename
@@ -85,8 +81,7 @@ avatar at the bottom of the existing sidebar.
 
 ## Areas
 
-Areas represent important parts of life. Users can create as many as needed
-within a Workspace.
+Areas represent important parts of life. Each Workspace supports up to 100 Areas.
 
 An Area stores its name, description, icon, and color. Icon and color are domain
 data because they are user choices that identify the Area and must synchronize
@@ -119,19 +114,18 @@ Area, it must have a type.
 Tasks may have `Todo`, `In Progress`, or `Done` status. Expenses use `Planned`
 or `Spent`; Income uses `Expected` or `Received`. Only Expenses and Income have
 amount and financial-state fields. Items may also have a due date,
-priority, description, tags, and a single-level parent.
-
-Item color and favorites are not V1 concepts and must be removed from the
-current schema.
+priority, description, tags, and a single-level parent. Priority runs from `1`
+(highest) to `3` and can be left unset.
 
 ## Inbox
 
-Inbox is a slide-out panel available on every `/app` page. It is not a separate
-primary page or sidebar destination.
+Inbox is a global panel available on every `/app` page through the sidebar
+button or the `Ctrl/Cmd+Space` shortcut.
 
 Quick capture requires only a title and creates an Item with `areaId: null` and
-no required type. Existing typed Items can be moved back to Inbox without
-losing their type or other metadata.
+no required type. The panel lists active top-level Items with no Area.
+Existing typed Items can be moved back to Inbox without losing their type or
+other metadata.
 
 The panel supports opening and organizing Items without losing the current page
 context. Assigning a valid Area requires a type and removes the Item from Inbox
@@ -170,36 +164,36 @@ itemTags
 ```
 
 Names are unique case-insensitively within a Workspace. This model supports
-renaming, counts, browsing, and indexed lookup. Default tags may be created
-idempotently with the default Workspace.
+renaming, counts, browsing, and indexed lookup. New Workspaces start with seven
+default tags: `urgent`, `waiting`, `recurring`, `idea`, `reference`, `client`,
+and `order`. The `recurring` tag is a label.
 
 ## Application routes and surfaces
 
-The public landing page remains `/`. The authenticated-or-anonymous product
-lives below `/app`.
+The public waitlist is at `/`. The app supports anonymous and permanent
+accounts under `/app`, which redirects to `/app/areas`.
 
 - `/app/areas`
-- `/app/areas/$areaId`
-- `/app/areas/$areaId/calendar`
+- `/app/areas/:areaId`
+- `/app/areas/:areaId/calendar`
 - `/app/today`
 - `/app/upcoming`
 - `/app/tags`
 - `/app/archive`
-- `/app/settings`
-- a global Search surface reachable without expanding the optimized sidebar
+- `/app/search`, also reachable through the `Ctrl/Cmd+K` Search panel
+- `/app/login`, with account access from the sidebar avatar menu
 
-The existing `draft3` sidebar, navigation order, and visual direction are
-preserved. Any structural or visual change requires comparison with `draft2`
-and explicit product discussion first.
+The sidebar avatar menu holds account and Workspace controls. Preserve the
+current sidebar navigation and visual direction when changing these surfaces.
 
 ## Route-aware Item inspector
 
 Every Item view uses one context-preserving inspector.
 
 ```text
-/app/areas/$areaId?item=$itemId
-/app/areas/$areaId?item=$itemId&mode=edit
-/app/today?item=$itemId
+/app/areas/<areaId>?item=<itemId>&mode=view
+/app/areas/<areaId>?item=<itemId>&mode=edit
+/app/today?mode=create&date=2026-12-02
 ```
 
 On desktop and tablet it is a right-side inspector over the current context. On
@@ -211,32 +205,35 @@ and child creation states.
 
 - **Areas:** active Areas and Area detail.
 - **Area calendar:** dated Items in one Area.
-- **Today:** incomplete Tasks due today with completion controls.
-- **Upcoming:** future dated Items ordered and grouped clearly.
-- **Search:** global search across title, description, type, tags, and Area.
+- **Today:** active Items of every type dated today in the user's local time.
+  Completed Tasks remain visible. The progress indicator counts Tasks only.
+- **Upcoming:** future dated Tasks and Events grouped by date.
+- **Search:** the active Workspace's Items by title, description, type, tags,
+  and Area. The full route combines indexed title search with matches from
+  loaded active Items.
 - **Tags:** Workspace tags and Items associated with a selected tag.
-- **Archive:** archived Items and Areas, restore, and guarded permanent delete.
-- **Settings:** Workspace/account essentials without custom workflow systems.
+- **Archive:** archived Items, Areas, and Workspaces, with restore and guarded
+  permanent deletion.
+- **Account and Workspaces:** the avatar menu and `/app/login` provide access to
+  account and Workspace essentials.
 
 ## Optimistic and realtime behavior
 
-All user-facing CRUD is designed optimistically from the start. Solid 2
-`createOptimisticStore`, `createOptimistic`, `action`, `affects`, and `refresh`
-are used according to the local Solid 2 reference implementation.
-
-Convex subscriptions remain authoritative. A feature must not apply both a
-Solid optimistic overlay and a Convex client optimistic overlay to the same
-mutation. Failures revert cleanly and surface actionable inline feedback.
+Convex subscriptions are authoritative. Solid 2 actions and optimistic stores
+provide immediate feedback for common edits. Use one optimistic layer per
+mutation and report failures inline as the UI reconciles with Convex.
 
 ## Archive and deletion
 
 Archive is the normal removal action. Permanent deletion exists only in Archive:
 
-- an individual Item uses a clear irreversible-action confirmation;
-- a parent deletion includes its children;
-- Area or Workspace deletion shows affected counts and requires typing its name;
+- the confirmation shows affected counts and requires typing the Item title,
+  Area name, or Workspace name;
+- deleting a parent Item includes its children;
 - server mutations re-check ownership, archived state, and dependencies;
-- deletion is transactional where bounded and safely batched when required.
+- deletion runs in one transaction within size limits. Oversized Areas and
+  Workspaces receive an error. The [launch plan](./PLAN.md#production-checks)
+  tracks whether launch needs a batched deletion path.
 
 ## Administration
 
@@ -268,6 +265,8 @@ to seed, reset, or administrative functions.
 - time tracking;
 - inventory, CRM, or finance reporting;
 - external calendar synchronization;
+- reusable templates, custom status sets, and general dashboard analytics;
+- cross-Item relationships beyond the parent and child model;
 - offline-first data mutation;
 - SSR;
 - automated test infrastructure for the initial MVP;

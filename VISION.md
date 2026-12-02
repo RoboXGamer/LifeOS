@@ -1,9 +1,8 @@
 # Life OS product vision
 
-This document explains **why** Life OS exists and the product idea it should
-remain faithful to. See [`V1_SCOPE_REV2.md`](./V1_SCOPE_REV2.md) for the current
-domain model, user workflows, release scope, and explicit non-goals for V1.
-[`V1_SCOPE.md`](./V1_SCOPE.md) is retained as the original scope record.
+This document explains why Life OS exists. The [V1 scope](./V1_SCOPE_REV2.md)
+defines the domain model and release requirements. The [user flow guide](./docs/user-flows.md)
+describes how to use the current app.
 
 ## Problem Statement:
 

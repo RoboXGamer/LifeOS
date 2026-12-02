@@ -1,15 +1,19 @@
 ## Codebase overview
 
-This is an early prototype of **Life OS**, a personal balance system intended to help people notice when important areas of life are being unintentionally neglected. The current UI is a sidebar-based single-page app: the Areas route renders a grid of life areas, while Today, Upcoming, Tags, and Archive are present as routed placeholders for future features.
+Life OS is a capture-first personal balance app. See [README.md](./README.md) for local setup, [V1_SCOPE_REV2.md](./V1_SCOPE_REV2.md) for product rules, and [PLAN.md](./PLAN.md) for launch work.
 
-The frontend uses Solid 2 beta, TypeScript, Vite, and TanStack Solid Router. Convex provides the backend schema and functions for workspaces, areas, nested items, and a waitlist; the frontend also includes custom Solid 2-aware Convex query, mutation, action, and connection primitives, with the Areas screen already consuming live Convex data.
+- [`src/router.tsx`](./src/router.tsx) uses `@solidjs/router` 2. `/` renders the public waitlist landing page. `/app` opens Areas and hosts Area detail and calendar, Today, Upcoming, Tags, Archive, Search, and Login.
+- [`src/App.tsx`](./src/App.tsx) owns the shared shell, including the global Inbox, keyboard Search, Workspace menu, and route-aware Item inspector.
+- [`src/auth/`](./src/auth/) adapts the vanilla Better Auth client to Solid and bootstraps the anonymous identity and profile. [`src/features/`](./src/features/) holds the Workspace and Item models and UI.
+- [`src/convex/`](./src/convex/) bridges Convex subscriptions into Solid 2 computations. Feature stores use Convex results as their base and apply optimistic edits with Solid actions.
+- [`convex/`](./convex/) owns the schema, domain validation, and authorization. Enforce Workspace ownership on the server and use the shared helpers in [`convex/lib/auth.ts`](./convex/lib/auth.ts).
 
-## Solid 2 beta: important
+## Solid 2
 
-Do not review or rewrite this code using Solid 1 assumptions. The local Solid 2 source, beta documentation, tests, and examples are the source of truth:
+Use the installed Solid 2 version and its source and docs when checking API behavior. The local reference checkout is here:
 
 ```text
-C:\Users\A5IN\Coding\SolidJS-Learning\reference\solid2
+C:\Users\A5IN\Coding\reference\upstream-reference\solid2
 ```
 
 Start with:
@@ -21,11 +25,11 @@ packages/solid/CHEATSHEET.md
 examples/
 ```
 
-Solid 2 patterns already used here include:
+Patterns used in this codebase:
 
-- `createSignal(() => expression)` as a derived signal. The `inboxItems` declaration in `App.tsx` is intentional.
-- Split `createEffect(compute, effect)`, where the first function declares dependencies and the second performs side effects.
-- A unified `<For>` API with keying modes. With a custom key such as `keyed={(item) => item.id}`, row values passed to the callback are accessors.
-- Newer primitives and semantics including `Loading`, `Errored`, async computations, revised stores, automatic batching, and updated ownership/DOM behavior.
+- Split `createEffect(compute, effect)`. The first function declares dependencies and the second performs side effects.
+- The default `<For>` callback receives the row value. With a custom key such as `keyed={(item) => item._id}`, the callback receives a row accessor.
+- `createQuery` streams Convex updates into a Solid async computation. Honor its subscription cleanup and `Loading`/`Errored` behavior when changing the adapter.
+- Use a single optimistic layer per mutation. When a Solid optimistic store owns the UI update, let the Convex subscription reconcile it.
 
-When uncertain about an API, inspect the local Solid 2 documentation and implementation before changing it. Passing a Solid 1-style intuition check is not sufficient.
+Run `pnpm run build` for frontend changes and `pnpm exec tsc -p convex --noEmit` for Convex changes. Use the configured development deployment for manual checks.
