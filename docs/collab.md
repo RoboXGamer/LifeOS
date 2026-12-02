@@ -1,338 +1,101 @@
-LifeOS Local — Collaborative Space
+# Life OS collaborative spaces
 
-Final Product Concept & Feature Requirements
+**Ideation draft.** One account supports a private Personal Space and multiple Collaborative Workspaces that users can create or join with friends, classmates, project partners, or teams. People keep managing their own lives while sharing selected commitments, encouraging each other, and working toward common goals.
 
-1. Overall Vision
+## Space and access model
 
-LifeOS should have two distinct environments within a single user account:
+| Space         | Data and capabilities                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Personal      | Private dashboard, tasks with priorities, deadlines and completion, calendar, notes, goals, habits, files, finances, and other personal records. |
+| Collaborative | Workspace membership, shared task lists and calendar, joint projects, goals and milestones, and individual and collective progress.              |
 
-A. Personal Space
+Each Workspace has independent membership, permissions, and sharing settings. Enforce access on every Workspace operation. Membership grants access only to permitted Workspace data and explicitly shared personal data. Sharing is opt-in and revocable. Apply those rules to notifications and activity feeds so private titles, descriptions, and deadlines stay private. Keep a history of important shared changes and define what happens to ownership, assignments, and shared data when a member leaves.
 
-- Personal dashboard.
-- Private to-do lists.
-- Personal calendar.
-- Notes, goals and habits.
-- Personal files and other individual information.
+## Shared tasks and calendar
 
-B. Collaborative Space
+Shared lists support one or more assignees. Store completion on each assignment and derive the task's overall state from its participation rule:
 
-- Create or join multiple workspaces.
-- Collaborate with friends, classmates, project partners or teams.
-- Shared calendars and to-do lists.
-- Joint projects, goals and milestones.
-- Individual and collective progress tracking.
+- **Everyone completes:** each required assignee completes their own part. If one of two members completes Advent of Code Day 1, the shared task is still pending. It completes when both finish.
+- **Single assignee:** one designated member is responsible, and their completion closes the task.
 
-Core principle: Your account is yours. Your workspace is shared only by choice.
+Each Workspace has a day, week, and month calendar with deadlines, reminders, and recurring events. Members choose distinct colours for their assigned tasks and events. Shared entries use a common colour. For example, purple and teal identify two members, while orange identifies shared entries. Filter by member or shared activity, open the associated task from an entry, and reschedule by changing its date.
 
-Personal and collaborative information must remain separate unless the user explicitly chooses to share it.
+## Share personal tasks selectively
 
----
+Select individual tasks, lists, or categories. Preview what will be shared, flag possible duplicates, and expose only the selected data.
 
-2. Shared Calendar
+| Mode               | Effect                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Copy** (default) | Creates an independent Workspace task. The private original stays unchanged.                                                                                                   |
+| **Link**           | Connects private and shared records. Resolve links through a revocable grant and expose only allowed fields. Define update direction, conflict handling, and unlink behaviour. |
+| **Move**           | Transfers the task from Personal Space into the Workspace.                                                                                                                     |
 
-Every collaborative workspace should have a shared calendar.
+The proposed ownership and revocation rules are in [Design recommendations](#design-recommendations).
 
-Requirements:
+## Share personal progress selectively
 
-- Each member gets a distinct, customisable colour.
-- Individual tasks and events appear in their assigned member's colour.
-- Shared tasks and events have a separate common colour.
-- Daily, weekly and monthly calendar views.
-- Deadlines, reminders and recurring events.
-- Filter events by individual members or shared activities.
-- Clicking a calendar entry opens its associated task.
-- Tasks can be rescheduled by changing their dates.
+Choose a visibility level independently for each Workspace:
 
-Example:
+| Level              | What members can see                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| **Private**        | No personal task details or totals.                                                                  |
+| **Progress only**  | Total, completed, remaining, and completion percentage. Return aggregates only to Workspace members. |
+| **Selected tasks** | Explicitly shared tasks or categories. Everything else stays private.                                |
 
-- Purple: Member 1.
-- Teal: Member 2.
-- Orange: Shared tasks/events.
+Support daily, weekly, monthly, and all-time progress plus personal history. Recalculate shared totals when personal tasks change. Always show counts with the percentage, for example **15/20 completed · 5 remaining · 75%**. When the total is zero, show **No tasks added**. Keep personal progress and shared-task progress separate. The goal is voluntary accountability and encouragement.
 
-The calendar should make it easy to understand who is doing what and when.
+## Dashboard and extensions
 
----
+The Workspace dashboard shows members, shared-task progress, opted-in member progress, upcoming deadlines, the shared calendar, recent activity, and shared goals and milestones. Display personal progress separately from shared responsibilities.
 
-3. Personal and Shared To-do Lists
+| Possible extension         | Scope                                                                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Goals and milestones       | Break goals into projects and tasks, assign responsibility, and track individual and collective progress.                                                            |
+| Task discussions           | Keep comments, replies, mentions, attachments, and reference links with their task.                                                                                  |
+| Notes and learning journal | Personal and shared notes, research and references, challenge solutions and explanations, questions, and lessons learned.                                            |
+| Activity feed              | Record who created or completed tasks, changed deadlines, or updated projects. Keep the Workspace activity history.                                                  |
+| Focus sessions             | Invite members to shared work sessions linked to tasks, with individual timers and participation status.                                                             |
+| Availability               | Optional free, busy, or open-to-collaboration status to find common working times.                                                                                   |
+| Further ideas              | Kanban, shared habit tracking, meeting planning and notes, retrospectives, analytics, contribution history, a shared resource library, and AI-assisted productivity. |
 
-There should be two distinct types of to-do lists.
+## Possible build order
 
-A. Personal To-do List
+1. **Foundation:** Keep existing Workspaces private. Add shared Workspace creation, invitations, membership, permissions, and switching.
+2. **Core collaboration:** Reuse Item lists and the inspector in a shared Workspace. Add assignments and completion, then adapt the Area calendar to a shared Workspace calendar.
+3. **Integration:** Start with Copy and opt-in personal progress. Add Link and Move once ownership, field visibility, and revocation rules are agreed.
+4. **Team productivity:** Add goals, milestones, discussions, notes, and the activity feed.
+5. **Advanced:** Explore focus sessions, availability, Kanban, retrospectives, analytics, and AI assistance.
 
-- Private to the individual.
-- Personal tasks, deadlines and priorities.
-- Individual completion tracking.
-- Not visible to workspace members unless explicitly shared.
+## Current-code audit
 
-B. Shared To-do List
+| Area                           | What Life OS has today                                                                                                                                                                                                                                                                            | What collaboration needs                                                                                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity and Workspaces        | Better Auth, profiles, a default private Workspace, and create, switch, and archive flows. Discovery and access use `ownerId`. The active Workspace is stored on the profile. [Accounts](../convex/profiles.ts), [Workspace API](../convex/workspaces.ts), [access checks](../convex/lib/auth.ts) | Reuse identity and the switcher. Add invitations, membership, and Workspace roles. Keep the existing app-wide admin role separate. Update discovery, selection, access checks, and the fallback after losing access together.               |
+| Areas and Items                | Workspace-scoped Areas and tags, Inbox, one level of child Items, an inspector, search, and archive. Item types are Task, Note, Event, Expense, and Income. [Schema](../convex/schema.ts), [Item API](../convex/items.ts), [Item UI state](../src/features/items/context.tsx)                     | Reuse Item validation and UI. Keep personal Inbox data private. Add explicit authorization for shared reads and writes, including search and archive. Copy needs destination Area and tag handling because IDs are Workspace-scoped.        |
+| Completion and progress        | One Task status per Item. Today shows how many Tasks due today are currently done. The schema has `updatedAt`, which also changes on unrelated edits. [Completion mutation](../convex/items.ts), [Today](../src/pages/Today.tsx)                                                                  | Store per-assignee completion and its timestamp, derive shared Task status, and add server-side personal aggregates with explicit visibility. Historical counts need completion history.                                                    |
+| Calendar                       | The Area calendar has Week, Agenda, and Month views, a selected-day panel, date prefill, and links to the Item inspector. Items store a date-only `dueDate`. [Calendar](../src/pages/AreaCalendar.tsx), [date helpers](../src/features/items/dates.ts)                                            | Reuse the calendar UI and date helpers with a Workspace-wide date query. Add member filters and colours. Timed events, recurrence, and reminders need new data and behaviour.                                                               |
+| Notes, finance, and extensions | Notes and basic income and expense tracking exist as Item types. `recurring` is a default tag. [Schema](../convex/schema.ts), [defaults](../convex/profiles.ts)                                                                                                                                   | Shared notes can build on Note Items. Goals, habits, milestones, reminders, recurring occurrences, file attachments, and automation rules have no implementation in this checkout. Keep finance private in the initial collaboration scope. |
 
-- Accessible to workspace members according to permissions.
-- Tasks can be assigned to one or multiple members.
-- Each member has an independent completion status.
-- Overall completion is calculated automatically.
+## Reference implementation from `lifeos-local`
 
-Important functionality: Independent task completion
+The sibling `lifeos-local` checkout uses a local service with SQLite. Its domain rules and tests provide reference cases for the Convex app. Shared Workspaces still need server-side membership checks and scoped subscriptions. Adapt the feature rules to Convex transactions and scheduled functions.
 
-Example:
+| Feature          | Verified in `lifeos-local`                                                                                                                                                                                                                            | What to carry forward                                                                                                                                                                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recurrence       | Calendar-based and completion-based schedules with time zones, separate occurrences, pause, skip, and snooze. Catch-up coalesces missed dates into at most one open occurrence. `src/local/recurrence.ts`, `server/migrations/0004_recurrence.sql`    | Keep the schedule separate from its occurrences. Deduplicate by schedule and date, preserve month-end behaviour, and give each shared occurrence its own assignments. Completion-based schedules should read the shared Task's derived completion. |
+| Reminders        | Rules can create dated in-app Notes, including inactivity reminders. `src/local/automations.ts`                                                                                                                                                       | Start with an in-app reminder attached to an authorized Workspace record. Per-member delivery and notification channels need their own design.                                                                                                     |
+| Goals and habits | Habits track repeatable targets. Goals track measurable outcomes. One activity can contribute once to a habit and compatible goals. Corrections and voids retain history. `src/local/habits.ts`, `server/migrations/0010_habits.sql`                  | Reuse the activity and revision model for measurable shared goals after defining who can submit, correct, and see each contribution. Keep activity progress independent of Task completion.                                                        |
+| Automations      | Durable rules support schedule, Item, and goal or habit triggers. Run history records retries and outcomes. Source IDs deduplicate effects, and automation writes suppress recursive triggers. `src/local/automations.ts`, `src/local/item-events.ts` | Carry over durable events, deduplication, and run history. Define which members may enable a rule and recheck its permissions before applying delayed actions.                                                                                     |
 
-Shared task: Complete Advent of Code — Day 1.
+Reference baseline `main` at `8ed0bdf` passed type-checking and all 12 isolated productivity/domain suites through `pnpm check:fast`. Desktop save flows and multi-user behaviour are outside that verification.
 
-Member| Completion
-Member 1| Completed
-Member 2| Pending
+## Design recommendations
 
-If Member 1 completes the task, only their individual status changes. The shared task remains pending until Member 2 also completes it.
+These are proposed rules for the draft.
 
-Once all required participants complete their portions, the shared task automatically becomes completed.
+- **Access:** Start shared Workspaces as a separate, explicit creation flow and keep every existing Workspace private. Use permanent accounts for invitations and membership. Authorize live queries and mutations against current membership and role, including direct Item links, search, calendar, tags, and Archive. Keep archive and deletion controls owner-only at first.
+- **Completion:** A shared Task is done when all its required assignments are complete. Single-assignee mode uses one required assignment. A pending assignment from a departing member needs reassignment or an explicit waiver. Losing the last assignee leaves the Task unassigned. Preserve completed assignments as history. Reassignments start pending, and a completed Task stays closed until someone explicitly reopens it. When recurrence is added, each occurrence gets independent assignments and completion.
+- **Progress:** Start with active Task Items in one private Workspace the member chooses. For day, week, and month, count Tasks whose due date falls in the period, using the shared Workspace's configured time zone to choose calendar boundaries. Count undated Tasks only in all-time totals. Compute counts on the server against the selected scope. Label the result as Tasks due in the period and currently done. Actual completion history needs timestamped status changes. Make aggregate sharing a separate opt-in, so someone can share selected tasks with or without totals.
+- **Ownership and revocation:** Copy and Move produce Workspace-owned records. Preview the destination fields, included children, and ownership before confirming either action. Map selected Areas and tags to the destination and keep personal references out of shared records. Keep Link one-way at first, from the personal source to an allowlisted Workspace view. Revoking a Link or progress grant removes the shared view, with history retaining only an entry that sharing ended. When a member leaves, revoke their Workspace access and personal grants, keep Workspace-owned Tasks and activity history, and flag pending assignments for review. Require the owner to transfer ownership before leaving.
 
-Support two participation modes:
-
-- Everyone must complete the task individually.
-- Only one assigned member is responsible for completing it.
-
----
-
-4. Personal Task Sharing and Transfer
-
-Users should be able to bring selected tasks from their Personal Space into a Collaborative Space.
-
-Provide three options:
-
-1. Copy
-
-- Create an independent copy in the collaborative workspace.
-- The original personal task remains unchanged and private.
-
-2. Link
-
-- Connect a personal task to a shared task.
-- Define which fields are shared and how updates are handled.
-
-3. Move
-
-- Transfer the task from Personal Space into the Collaborative Space.
-
-Additional requirements:
-
-- Select individual tasks or entire lists/categories.
-- Preview tasks before importing.
-- Detect possible duplicates.
-- Allow users to unlink or revoke sharing.
-- Never expose the entire personal list automatically.
-
-Copy should be the default option.
-
----
-
-5. Personal Progress Sharing
-
-This is an important feature of the collaborative environment.
-
-A user should be able to share their personal task completion statistics without revealing the actual tasks.
-
-Example:
-
-Member 1:
-
-- Total personal tasks: 20.
-- Completed: 15.
-- Remaining: 5.
-- Completion percentage: 75%.
-
-Other workspace members can see the progress summary without seeing task names, descriptions or private deadlines.
-
-Provide three visibility settings:
-
-Level 1 — Completely Private
-
-- No personal task information or statistics are visible.
-
-Level 2 — Progress Only
-
-- Share total tasks.
-- Completed tasks.
-- Remaining tasks.
-- Completion percentage.
-
-Level 3 — Selected Task Sharing
-
-- Choose specific tasks or categories to share.
-- Everything else remains private.
-
-Additional requirements:
-
-- Independent privacy settings for each workspace.
-- Daily, weekly, monthly and all-time progress.
-- Personal progress history.
-- Automatically update shared statistics when personal tasks change.
-- Always show completed/total alongside percentages.
-- Display "No tasks added" instead of 0% when the list is empty.
-
-Personal task progress and shared task progress must remain separate.
-
-The principle: Share progress, not necessarily the underlying tasks.
-
----
-
-6. Collaborative Workspace Dashboard
-
-Every workspace should have a central dashboard showing:
-
-- Workspace members.
-- Shared task progress.
-- Individual member progress, if voluntarily shared.
-- Upcoming deadlines.
-- Shared calendar overview.
-- Recent workspace activity.
-- Shared goals and milestones.
-
-The dashboard should clearly distinguish personal progress from shared responsibilities.
-
----
-
-7. Additional Collaboration Features
-
-These are proposed extensions that can be introduced gradually.
-
-A. Shared Goals and Milestones
-
-- Create larger goals.
-- Divide goals into projects and smaller tasks.
-- Assign responsibilities.
-- Track individual and collective progress.
-
-B. Task Discussions
-
-- Comments and replies on individual tasks.
-- Mentions.
-- Attachments and reference links.
-- Keep discussions associated with their relevant tasks.
-
-C. Shared Notes and Learning Journal
-
-- Personal and shared notes.
-- Research material and useful references.
-- Challenge solutions and explanations.
-- Questions and lessons learned.
-
-D. Activity Feed
-
-- Who created a task.
-- Who completed it.
-- Who changed a deadline.
-- Who updated a project.
-- Shared workspace activity history.
-
-E. Focus Sessions
-
-- Create shared working sessions.
-- Invite workspace members.
-- Associate sessions with tasks.
-- Individual focus timers and participation status.
-
-F. Availability Sharing
-
-- Optional availability sharing.
-- Free, busy or available-for-collaboration status.
-- Help members find suitable working times.
-
-G. Future Extensions
-
-- Kanban boards.
-- Shared habit trackers.
-- Meeting planner and notes.
-- Project retrospectives.
-- Contribution history.
-- Shared resource library.
-- Workspace templates.
-
----
-
-8. Privacy and Security Requirements
-
-Privacy must be fundamental to the product.
-
-- Personal tasks, notes, financial information and calendars remain private by default.
-- Joining a workspace must not expose a user's Personal Space.
-- Only explicitly shared information is accessible to other members.
-- Permissions must be enforced for every workspace operation.
-- Each workspace has independent membership and access controls.
-- Users can revoke access to shared information.
-- Private task details must not leak through notifications or activity feeds.
-- Define ownership and data handling when a member leaves.
-- Maintain an activity history for important shared changes.
-- Progress sharing must always be optional.
-
-Collaboration should create mutual accountability, not surveillance or pressure.
-
----
-
-9. Development Priorities
-
-Phase 1 — Foundation
-
-- Separate Personal and Collaborative environments.
-- Workspace creation and membership.
-- Privacy controls and permissions.
-
-Phase 2 — Core Collaboration
-
-- Shared calendar with member-specific colours.
-- Personal and shared to-do lists.
-- Independent completion tracking.
-- Automatic shared-task completion.
-
-Phase 3 — Personal and Shared Integration
-
-- Copy, move and link tasks.
-- Selective task sharing.
-- Personal progress sharing.
-- Workspace-specific visibility settings.
-
-Phase 4 — Team Productivity
-
-- Shared goals and milestones.
-- Comments and discussions.
-- Shared notes.
-- Activity feed.
-
-Phase 5 — Advanced Features
-
-- Focus sessions.
-- Availability sharing.
-- Kanban boards.
-- Retrospectives and analytics.
-- AI-assisted productivity features.
-
----
-
-10. Existing LifeOS Functionality to Reuse
-
-LifeOS already has foundations for:
-
-- Local task management.
-- Workspaces and organisational areas.
-- Calendar and events.
-- Notes and financial records.
-- Goals and habits.
-- Recurring tasks and reminders.
-- Templates and JSON import/export.
-- Automation rules.
-
-These existing capabilities should be reused wherever appropriate rather than unnecessarily rebuilding them.
-
-However, local workspaces should not be mistaken for multi-user collaborative workspaces. Membership, permissions, shared data and individual completion tracking still require development.
-
----
-
-Final Product Philosophy
-
-LifeOS should allow two or more independent individuals to manage their own lives while selectively bringing their tasks, goals and progress into a common collaborative environment.
-
-It should combine:
-
-1. Individual productivity — Manage your own responsibilities.
-2. Mutual accountability — Share progress and encourage each other.
-3. Collective achievement — Work towards common goals.
-
-The goal is not simply to create another shared to-do application. It is to create a productivity environment where people can work independently and collaboratively without compromising their personal privacy.
+**First slice:** Create a shared Workspace, invite a second member, assign one Task to both, and verify that each member can complete their part. Then remove a member while they have the Workspace open. Check that their live views, direct links, and writes lose access while a separate private Workspace stays inaccessible throughout.
