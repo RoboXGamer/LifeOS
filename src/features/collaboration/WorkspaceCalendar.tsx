@@ -1,11 +1,21 @@
-import { createSignal, For, Show, untrack } from "solid-js";
+import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { createMutation } from "../../convex";
+import { Icon } from "../../Icon";
 import { useItems, type ItemView } from "../items/context";
 import { dateFromKey, localDateKey, workspaceDateKey } from "../items/dates";
 import { useItemPanelRoute } from "../items/routing";
-import { Card, Feedback, field, useOperation, type Team } from "./ui";
+import {
+  Feedback,
+  field,
+  useClock,
+  useOperation,
+  WorkspaceDialog,
+  type Team,
+} from "./ui";
+
+const views = ["Day", "Week", "Month"] as const;
 
 export function WorkspaceCalendar(props: {
   workspaceId: Id<"workspaces">;
@@ -14,15 +24,11 @@ export function WorkspaceCalendar(props: {
 }) {
   const items = useItems();
   const panel = useItemPanelRoute();
-  const operations = useOperation();
-  const schedule = createMutation(api.collaboration.scheduleEvent);
-  const [date, setDate] = createSignal(
-    untrack(() => workspaceDateKey(Date.now(), props.team.timezone)),
-  );
-  const [view, setView] = createSignal<"day" | "week" | "month">("week");
+  const now = useClock();
+  const today = () => workspaceDateKey(now(), props.team.timezone);
+  const [date, setDate] = createSignal(untrack(today));
+  const [view, setView] = createSignal<(typeof views)[number]>("Week");
   const [member, setMember] = createSignal("");
-  const [selected, setSelected] = createSignal<Id<"items">>();
-  const selectedItem = () => items.itemById(selected());
   const entries = (item: ItemView) => {
     const ids = props.assignments
       .filter(
@@ -34,38 +40,76 @@ export function WorkspaceCalendar(props: {
     if (item.eventMemberId) ids.push(item.eventMemberId);
     return props.team.members.filter((row) => ids.includes(row.profileId));
   };
-  const matches = (item: ItemView) =>
-    !member() ||
-    (member() === "shared"
-      ? !entries(item).length
-      : entries(item).some((row) => row.profileId === member()));
-  const days = () => {
+  const indexed = createMemo(() => {
+    const result = new Map<string, ItemView[]>();
+    const datedEvents = new Set(
+      items.activeItems
+        .filter(
+          (item) =>
+            item.workspaceId === props.workspaceId &&
+            item.type === "Event" &&
+            item.dueDate,
+        )
+        .map((item) => item._id),
+    );
+    for (const item of items.activeItems) {
+      if (item.workspaceId !== props.workspaceId || !item.dueDate) continue;
+      if (
+        item.type === "Note" &&
+        item.parentId &&
+        datedEvents.has(item.parentId)
+      )
+        continue;
+      if (
+        member() &&
+        (member() === "shared"
+          ? entries(item).length > 0
+          : !entries(item).some((row) => row.profileId === member()))
+      )
+        continue;
+      const day = result.get(item.dueDate) ?? [];
+      day.push(item);
+      result.set(item.dueDate, day);
+    }
+    for (const day of result.values()) {
+      day.sort(
+        (a, b) =>
+          (a.startsAt ?? 0) - (b.startsAt ?? 0) ||
+          a.title.localeCompare(b.title),
+      );
+    }
+    return result;
+  });
+  const days = createMemo(() => {
     const anchor = dateFromKey(date());
-    if (view() === "day") return [date()];
-    if (view() === "month") anchor.setDate(1);
+    if (view() === "Day") return [date()];
+    if (view() === "Month") anchor.setDate(1);
     anchor.setDate(anchor.getDate() - ((anchor.getDay() + 6) % 7));
-    return Array.from({ length: view() === "month" ? 42 : 7 }, (_, offset) => {
+    return Array.from({ length: view() === "Month" ? 42 : 7 }, (_, offset) => {
       const day = new Date(anchor);
       day.setDate(day.getDate() + offset);
       return localDateKey(day);
     });
+  });
+  const period = () => {
+    const format = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    if (view() === "Day") return format.format(dateFromKey(date()));
+    if (view() === "Month")
+      return dateFromKey(date()).toLocaleDateString(undefined, {
+        month: "long",
+        year: "numeric",
+      });
+    return format.formatRange(dateFromKey(days()[0]), dateFromKey(days()[6]));
   };
-  const navigate = (delta: number) => {
+  const step = (delta: number) => {
     const day = dateFromKey(date());
-    if (view() === "month") day.setMonth(day.getMonth() + delta, 1);
-    else day.setDate(day.getDate() + delta * (view() === "week" ? 7 : 1));
+    if (view() === "Month") day.setMonth(day.getMonth() + delta, 1);
+    else day.setDate(day.getDate() + delta * (view() === "Week" ? 7 : 1));
     setDate(localDateKey(day));
-  };
-  const localInput = (stamp?: number) => {
-    if (stamp === undefined) return "";
-    const value = new Date(stamp);
-    return (
-      localDateKey(value) +
-      "T" +
-      String(value.getHours()).padStart(2, "0") +
-      ":" +
-      String(value.getMinutes()).padStart(2, "0")
-    );
   };
   const clock = (stamp: number) =>
     new Intl.DateTimeFormat(undefined, {
@@ -75,86 +119,106 @@ export function WorkspaceCalendar(props: {
     }).format(stamp);
 
   return (
-    <Card title="Shared calendar">
-      <div class="collab-actions">
-        <button
-          type="button"
-          aria-label="Previous period"
-          onClick={() => navigate(-1)}
-        >
-          ‹
-        </button>
-        <input
-          type="date"
-          aria-label="Calendar date"
-          value={date()}
-          onChange={(event) =>
-            event.currentTarget.value && setDate(event.currentTarget.value)
-          }
-        />
-        <button
-          type="button"
-          aria-label="Next period"
-          onClick={() => navigate(1)}
-        >
-          ›
-        </button>
-        <For each={["day", "week", "month"] as const}>
-          {(entry) => (
-            <button
-              type="button"
-              aria-pressed={view() === entry ? "true" : "false"}
-              onClick={() => setView(entry)}
-            >
-              {entry}
-            </button>
-          )}
-        </For>
-        <select
-          aria-label="Filter calendar by member"
-          value={member()}
-          onChange={(event) => setMember(event.currentTarget.value)}
-        >
-          <option value="">All members</option>
-          <option value="shared">Shared entries</option>
-          <For each={props.team.members} keyed={(row) => row.profileId}>
-            {(row) => <option value={row().profileId}>{row().name}</option>}
-          </For>
-        </select>
+    <section class="space-surface">
+      <header class="space-section-head">
+        <div>
+          <h3>Calendar</h3>
+          <p>{props.team.timezone.replaceAll("_", " ")}</p>
+        </div>
         <button
           type="button"
           class="primary-action"
-          onClick={() => panel.createItem({ date: date() })}
+          onClick={() => panel.createItem({ date: date(), type: "Event" })}
         >
-          Add dated Item
+          <Icon name="plus" size={17} /> Add event
         </button>
+      </header>
+      <div class="space-calendar-bar">
+        <div class="collab-actions">
+          <button type="button" onClick={() => setDate(today())}>
+            Today
+          </button>
+          <button
+            type="button"
+            aria-label="Previous period"
+            onClick={() => step(-1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label="Next period"
+            onClick={() => step(1)}
+          >
+            ›
+          </button>
+          <strong aria-live="polite">{period()}</strong>
+        </div>
+        <div class="collab-actions">
+          <select
+            aria-label="Filter by person"
+            value={member()}
+            onChange={(event) => setMember(event.currentTarget.value)}
+          >
+            <option value="">Everyone</option>
+            <option value="shared">Workspace entries</option>
+            <For each={props.team.members} keyed={(row) => row.profileId}>
+              {(row) => <option value={row().profileId}>@{row().name}</option>}
+            </For>
+          </select>
+          <select
+            aria-label="Calendar view"
+            value={view()}
+            onChange={(event) =>
+              setView(event.currentTarget.value as (typeof views)[number])
+            }
+          >
+            <For each={views}>
+              {(value) => <option value={value}>{value}</option>}
+            </For>
+          </select>
+        </div>
       </div>
-      <p class="collab-muted">Times shown in {props.team.timezone}.</p>
-      <div class="collab-calendar" data-view={view()}>
+      <div
+        class="space-calendar-grid"
+        data-view={view().toLowerCase()}
+        aria-label={`Calendar for ${period()}`}
+      >
         <For each={days()}>
           {(day) => (
-            <div class="collab-day">
-              <strong>
-                {dateFromKey(day).toLocaleDateString(undefined, {
-                  weekday: view() === "month" ? undefined : "short",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </strong>
-              <For
-                each={items.activeItems.filter(
-                  (item) =>
-                    item.workspaceId === props.workspaceId &&
-                    item.dueDate === day &&
-                    matches(item),
-                )}
-                keyed={(item) => item._id}
-              >
+            <section
+              class={[
+                "space-calendar-day",
+                {
+                  "is-today": today() === day,
+                  "outside-month":
+                    view() === "Month" &&
+                    day.slice(0, 7) !== date().slice(0, 7),
+                },
+              ]}
+            >
+              <header>
+                <time datetime={day}>
+                  {dateFromKey(day).toLocaleDateString(undefined, {
+                    weekday: "short",
+                    day: "numeric",
+                  })}
+                </time>
+                <button
+                  type="button"
+                  aria-label={`Add event on ${day}`}
+                  onClick={() => panel.createItem({ date: day, type: "Event" })}
+                >
+                  <Icon name="plus" size={14} />
+                </button>
+              </header>
+              <For each={indexed().get(day) ?? []} keyed={(item) => item._id}>
                 {(item) => (
                   <button
                     type="button"
-                    aria-pressed={selected() === item()._id ? "true" : "false"}
-                    onClick={() => setSelected(item()._id)}
+                    class="space-calendar-entry"
+                    title={item().title}
+                    onClick={() => panel.openItem(item()._id)}
                   >
                     <For
                       each={entries(item())}
@@ -173,91 +237,140 @@ export function WorkspaceCalendar(props: {
                         />
                       )}
                     </For>
-                    {item().startsAt ? clock(item().startsAt!) + " " : ""}
-                    {item().title}
+                    <span>
+                      {item().startsAt ? clock(item().startsAt!) + " " : ""}
+                      {item().title}
+                    </span>
                   </button>
                 )}
               </For>
-            </div>
+              <Show when={view() === "Day" && !indexed().get(day)?.length}>
+                <p class="collab-muted">Nothing scheduled.</p>
+              </Show>
+            </section>
           )}
         </For>
       </div>
+    </section>
+  );
+}
+
+function datetimeInput(stamp?: number) {
+  if (stamp === undefined) return "";
+  const date = new Date(stamp);
+  return `${localDateKey(date)}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+export function ScheduleItemDialog(props: {
+  item: ItemView;
+  team: Team;
+  onClose: () => void;
+}) {
+  const operations = useOperation();
+  const save = createMutation(api.collaboration.scheduleEvent);
+  const [timed, setTimed] = createSignal(
+    untrack(() => props.item.startsAt !== undefined),
+  );
+  return (
+    <WorkspaceDialog
+      title={props.item.dueDate ? "Change schedule" : "Add to the calendar"}
+      pending={operations.pending()}
+      onClose={props.onClose}
+    >
+      <p>{props.item.title}</p>
       <Feedback operations={operations} />
-      <Show when={selectedItem()?._id} keyed>
-        {(itemId) => (
-          <section>
-            <div class="collab-actions">
-              <strong>{selectedItem()?.title}</strong>
-              <button type="button" onClick={() => panel.openItem(itemId)}>
-                Open details
-              </button>
-            </div>
-            <form
-              class="collab-form"
-              onSubmit={operations.submit((data) => {
-                const start = field(data, "start"),
-                  end = field(data, "end");
-                return schedule({
-                  itemId,
-                  date: field(data, "date"),
-                  startsAt: start ? new Date(start).getTime() : undefined,
-                  endsAt: end ? new Date(end).getTime() : undefined,
-                  eventMemberId:
-                    (field(data, "member") as Id<"profiles">) || undefined,
-                });
-              }, false)}
-            >
-              <label>
-                Workspace date
-                <input
-                  type="date"
-                  name="date"
-                  defaultValue={selectedItem()?.dueDate ?? date()}
-                  required
-                />
-              </label>
-              <label>
-                Start (your time zone)
-                <input
-                  type="datetime-local"
-                  name="start"
-                  defaultValue={localInput(selectedItem()?.startsAt)}
-                />
-              </label>
-              <label>
-                End (your time zone)
-                <input
-                  type="datetime-local"
-                  name="end"
-                  defaultValue={localInput(selectedItem()?.endsAt)}
-                />
-              </label>
-              <Show when={selectedItem()?.type === "Event"}>
-                <label>
-                  Calendar member
-                  <select
-                    name="member"
-                    value={selectedItem()?.eventMemberId ?? ""}
-                  >
-                    <option value="">Shared Event</option>
-                    <For
-                      each={props.team.members}
-                      keyed={(row) => row.profileId}
-                    >
-                      {(row) => (
-                        <option value={row().profileId}>{row().name}</option>
-                      )}
-                    </For>
-                  </select>
-                </label>
-              </Show>
-              <button disabled={operations.pending()}>
-                Save date and time
-              </button>
-            </form>
-          </section>
-        )}
-      </Show>
-    </Card>
+      <form
+        class="space-form"
+        onSubmit={operations.submit(async (data) => {
+          const start = field(data, "start");
+          const end = field(data, "end");
+          const startsAt = start ? new Date(start).getTime() : undefined;
+          await save({
+            itemId: props.item._id,
+            date:
+              startsAt === undefined
+                ? field(data, "date")
+                : workspaceDateKey(startsAt, props.team.timezone),
+            startsAt,
+            endsAt: end ? new Date(end).getTime() : undefined,
+            eventMemberId:
+              (field(data, "member") as Id<"profiles">) || undefined,
+          });
+          props.onClose();
+        }, false)}
+      >
+        <label class="space-check">
+          <input
+            type="checkbox"
+            checked={timed()}
+            onChange={(event) => setTimed(event.currentTarget.checked)}
+          />{" "}
+          Set a start and end time
+        </label>
+        <Show
+          when={timed()}
+          fallback={
+            <label>
+              Date
+              <input
+                name="date"
+                type="date"
+                value={
+                  props.item.dueDate ??
+                  workspaceDateKey(Date.now(), props.team.timezone)
+                }
+                required
+              />
+            </label>
+          }
+        >
+          <label>
+            Start (your time zone)
+            <input
+              name="start"
+              type="datetime-local"
+              value={datetimeInput(props.item.startsAt)}
+              required
+            />
+          </label>
+          <label>
+            End (optional)
+            <input
+              name="end"
+              type="datetime-local"
+              value={datetimeInput(props.item.endsAt)}
+            />
+          </label>
+        </Show>
+        <Show when={props.item.type === "Event"}>
+          <label>
+            Calendar colour
+            <select name="member" value={props.item.eventMemberId ?? ""}>
+              <option value="">Workspace colour</option>
+              <For
+                each={props.team.members}
+                keyed={(person) => person.profileId}
+              >
+                {(person) => (
+                  <option value={person().profileId}>@{person().name}</option>
+                )}
+              </For>
+            </select>
+          </label>
+        </Show>
+        <footer>
+          <button
+            type="button"
+            disabled={operations.pending()}
+            onClick={props.onClose}
+          >
+            Cancel
+          </button>
+          <button class="primary-action" disabled={operations.pending()}>
+            Save schedule
+          </button>
+        </footer>
+      </form>
+    </WorkspaceDialog>
   );
 }

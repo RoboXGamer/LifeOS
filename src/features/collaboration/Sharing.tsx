@@ -4,7 +4,16 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { createMutation, createQuery, toError } from "../../convex";
 import { useItems } from "../items/context";
 import { useWorkspaces } from "../workspaces/context";
-import { Card, Feedback, field, useClock, useOperation } from "./ui";
+import {
+  Card,
+  Feedback,
+  field,
+  useClock,
+  useOperation,
+  WorkspaceDialog,
+  WorkspaceEmpty,
+} from "./ui";
+import { Icon } from "../../Icon";
 
 type Period = "day" | "week" | "month" | "all";
 export function Sharing(props: {
@@ -27,6 +36,9 @@ export function Sharing(props: {
   const [draftHistory, setDraftHistory] = createSignal<boolean>();
   return (
     <>
+      <Show when={!props.summaryOnly}>
+        <TaskSharing workspaceId={props.workspaceId} />
+      </Show>
       <Card title="Personal progress">
         <div class="collab-actions">
           <For each={["day", "week", "month", "all"] as const}>
@@ -36,7 +48,9 @@ export function Sharing(props: {
                 aria-pressed={period() === entry ? "true" : "false"}
                 onClick={() => setPeriod(entry)}
               >
-                {entry === "all" ? "All time" : entry}
+                {entry === "all"
+                  ? "All time"
+                  : entry[0].toUpperCase() + entry.slice(1)}
               </button>
             )}
           </For>
@@ -64,56 +78,58 @@ export function Sharing(props: {
         </For>
         <Show when={!props.summaryOnly}>
           <Feedback operations={operations} />
-          <form
-            class="collab-form"
-            onSubmit={operations.submit(
-              (data) =>
-                grant({
-                  workspaceId: props.workspaceId,
-                  sourceWorkspaceId:
-                    (field(data, "source") as Id<"workspaces">) || undefined,
-                  shareHistory: data.has("history"),
-                }),
-              false,
-            )}
-          >
-            <label>
-              Share my totals from
-              <select
-                name="source"
-                value={draftSource() ?? ownSource() ?? ""}
-                onChange={(event) => setDraftSource(event.currentTarget.value)}
-              >
-                <option value="">Private</option>
-                <For
-                  each={workspaces.state.workspaces.filter(
-                    (row) => !row.shared && row.role === "owner",
-                  )}
-                  keyed={(row) => row.id}
+          <details>
+            <summary>Manage my visibility</summary>
+            <form
+              class="collab-form"
+              onSubmit={operations.submit(
+                (data) =>
+                  grant({
+                    workspaceId: props.workspaceId,
+                    sourceWorkspaceId:
+                      (field(data, "source") as Id<"workspaces">) || undefined,
+                    shareHistory: data.has("history"),
+                  }),
+                false,
+              )}
+            >
+              <label>
+                Share task totals from
+                <select
+                  name="source"
+                  value={draftSource() ?? ownSource() ?? ""}
+                  onChange={(event) =>
+                    setDraftSource(event.currentTarget.value)
+                  }
                 >
-                  {(row) => <option value={row().id}>{row().name}</option>}
-                </For>
-              </select>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                name="history"
-                checked={draftHistory() ?? ownHistory()}
-                onChange={(event) =>
-                  setDraftHistory(event.currentTarget.checked)
-                }
-              />{" "}
-              Also share recent completion history
-            </label>
-            <button disabled={operations.pending()}>Save visibility</button>
-          </form>
+                  <option value="">Private</option>
+                  <For
+                    each={workspaces.state.workspaces.filter(
+                      (row) => !row.shared && row.role === "owner",
+                    )}
+                    keyed={(row) => row.id}
+                  >
+                    {(row) => <option value={row().id}>{row().name}</option>}
+                  </For>
+                </select>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  name="history"
+                  checked={draftHistory() ?? ownHistory()}
+                  onChange={(event) =>
+                    setDraftHistory(event.currentTarget.checked)
+                  }
+                />{" "}
+                Also share recent completion history
+              </label>
+              <button disabled={operations.pending()}>Save visibility</button>
+            </form>
+          </details>
           <ProgressHistory workspaceId={props.workspaceId} />
         </Show>
       </Card>
-      <Show when={!props.summaryOnly}>
-        <TaskSharing workspaceId={props.workspaceId} />
-      </Show>
     </>
   );
 }
@@ -169,8 +185,11 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
   const workspaces = useWorkspaces();
   const items = useItems();
   const [source, setSource] = createSignal("");
+  const [scope, setScope] = createSignal<"tasks" | "area" | "tag">("tasks");
+  const [open, setOpen] = createSignal(false);
   const [selection, setSelection] = createSignal<Selection>();
   const [selectionError, setSelectionError] = createSignal("");
+  const [shared, setShared] = createSignal(false);
   const operations = useOperation();
   const links = createQuery(
     api.sharing.links,
@@ -193,182 +212,265 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
     () => (source() ? { workspaceId: source() as Id<"workspaces"> } : "skip"),
     { initialValue: [] },
   );
+  const startSharing = () => {
+    const personal = workspaces.state.workspaces.filter(
+      (workspace) => !workspace.shared && workspace.role === "owner",
+    );
+    setSource(personal.length === 1 ? personal[0].id : "");
+    setScope("tasks");
+    setSelection(undefined);
+    setSelectionError("");
+    setShared(false);
+    setOpen(true);
+  };
 
   return (
-    <div class="collab-grid">
-      <Card title="Share Tasks">
-        <form
-          class="collab-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            const sourceAreaId =
-              (field(data, "area") as Id<"areas">) || undefined;
-            const sourceTagId = (field(data, "tag") as Id<"tags">) || undefined;
-            const itemIds = data.getAll("task").map(String) as Id<"items">[];
-            if (
-              !source() ||
-              [sourceAreaId, sourceTagId, itemIds.length].filter(Boolean)
-                .length !== 1
-            ) {
-              setSelectionError(
-                "Choose a private Workspace and select Tasks, one Area, or one tag.",
-              );
-              return;
-            }
-            setSelectionError("");
-            setSelection({
-              workspaceId: props.workspaceId,
-              sourceWorkspaceId: source() as Id<"workspaces">,
-              itemIds,
-              sourceAreaId,
-              sourceTagId,
-              includeChildren: data.has("children"),
-              includeDescription: data.has("description"),
-              includeDate: data.has("dates"),
-            });
-          }}
-          onChange={() => setSelection(undefined)}
+    <section class="space-surface">
+      <header class="space-section-head">
+        <div>
+          <h3>Shared personal tasks</h3>
+          <p>Choose which tasks and details to share with this workspace.</p>
+        </div>
+        <button type="button" class="primary-action" onClick={startSharing}>
+          <Icon name="share" size={16} /> Share tasks
+        </button>
+      </header>
+      <Show when={open()}>
+        <WorkspaceDialog
+          title={
+            selection() ? "Review what will be shared" : "Choose tasks to share"
+          }
+          onClose={() => setOpen(false)}
         >
-          <label>
-            Private Workspace
-            <select
-              required
-              value={source()}
-              onChange={(event) => setSource(event.currentTarget.value)}
-            >
-              <option value="">Choose a Workspace</option>
-              <For
-                each={workspaces.state.workspaces.filter(
-                  (row) => !row.shared && row.role === "owner",
-                )}
-                keyed={(row) => row.id}
+          <form
+            class="space-form"
+            hidden={!!selection()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              const sourceAreaId =
+                (field(data, "area") as Id<"areas">) || undefined;
+              const sourceTagId =
+                (field(data, "tag") as Id<"tags">) || undefined;
+              const itemIds = data.getAll("task").map(String) as Id<"items">[];
+              if (
+                !source() ||
+                [sourceAreaId, sourceTagId, itemIds.length].filter(Boolean)
+                  .length !== 1
+              ) {
+                setSelectionError(
+                  "Choose a private Workspace and select Tasks, one Area, or one tag.",
+                );
+                return;
+              }
+              setSelectionError("");
+              setSelection({
+                workspaceId: props.workspaceId,
+                sourceWorkspaceId: source() as Id<"workspaces">,
+                itemIds,
+                sourceAreaId,
+                sourceTagId,
+                includeChildren: data.has("children"),
+                includeDescription: data.has("description"),
+                includeDate: data.has("dates"),
+              });
+            }}
+          >
+            <label>
+              From your workspace
+              <select
+                required
+                value={source()}
+                onChange={(event) => setSource(event.currentTarget.value)}
               >
-                {(row) => <option value={row().id}>{row().name}</option>}
-              </For>
-            </select>
-          </label>
-          <label>
-            Entire tag
-            <select name="tag">
-              <option value="">No tag selected</option>
-              <For each={privateTags() ?? []} keyed={(tag) => tag._id}>
-                {(tag) => <option value={tag()._id}>{tag().name}</option>}
-              </For>
-            </select>
-          </label>
-          <label>
-            Entire Area
-            <select name="area">
-              <option value="">Select individual Tasks below</option>
-              <For each={privateAreas() ?? []} keyed={(area) => area._id}>
-                {(area) => <option value={area()._id}>{area().name}</option>}
-              </For>
-            </select>
-          </label>
-          <Show when={source()}>
-            <fieldset>
-              <legend>Individual Tasks</legend>
-              <For
-                each={(privateItems() ?? []).filter(
-                  (item) =>
-                    item.workspaceId === source() && item.type === "Task",
-                )}
-                keyed={(item) => item._id}
-              >
-                {(item) => (
-                  <label>
-                    <input type="checkbox" name="task" value={item()._id} />{" "}
-                    {item().title}
-                  </label>
-                )}
-              </For>
-            </fieldset>
-          </Show>
-          <label>
-            <input type="checkbox" name="children" /> Include child Tasks
-          </label>
-          <label>
-            <input type="checkbox" name="description" /> Include descriptions
-          </label>
-          <label>
-            <input type="checkbox" name="dates" /> Include due dates
-          </label>
-          <button type="submit">Preview</button>
-        </form>
-        <Show when={selectionError()}>
-          <p class="collab-error" role="alert">
-            {selectionError()}
-          </p>
-        </Show>
-        <Show when={selection()} keyed>
-          {(request) => (
-            <Errored
-              fallback={(error) => (
-                <p class="collab-error" role="alert">
-                  {toError(error()).message}
-                </p>
-              )}
-            >
-              <Loading fallback={<p>Preparing preview…</p>}>
-                <TransferPreview
-                  request={request}
-                  areas={items
-                    .areas()
-                    .filter((area) => area.workspaceId === props.workspaceId)}
-                  onDone={() => setSelection(undefined)}
-                />
-              </Loading>
-            </Errored>
-          )}
-        </Show>
-      </Card>
-      <Card title="Linked Tasks">
-        <Feedback operations={operations} />
-        <For
-          each={links() ?? []}
-          keyed={(entry) => entry.id}
-          fallback={<p>No linked Tasks.</p>}
-        >
-          {(entry) => (
-            <div class="collab-row">
-              <div>
-                <strong>{entry().title}</strong>{" "}
-                <small>
-                  Shared by {entry().by}
-                  {entry().dueDate ? " · " + entry().dueDate : ""}
-                </small>
-                <Show when={entry().description}>
-                  <p>{entry().description}</p>
-                </Show>
-              </div>
-              <Show
-                when={
-                  entry().mine || workspaces.activeWorkspace()?.role === "owner"
-                }
-              >
-                <button
-                  type="button"
-                  disabled={operations.pending()}
-                  onClick={() =>
-                    void operations.run(
-                      () =>
-                        unlink({
-                          workspaceId: props.workspaceId,
-                          shareId: entry().id,
-                        }),
-                      "Sharing ended",
+                <option value="">Choose a personal workspace</option>
+                <For
+                  each={workspaces.state.workspaces.filter(
+                    (row) => !row.shared && row.role === "owner",
+                  )}
+                  keyed={(row) => row.id}
+                >
+                  {(row) => <option value={row().id}>{row().name}</option>}
+                </For>
+              </select>
+            </label>
+            <Show when={source()}>
+              <label>
+                Choose by
+                <select
+                  value={scope()}
+                  onChange={(event) =>
+                    setScope(
+                      event.currentTarget.value as "tasks" | "area" | "tag",
                     )
                   }
                 >
-                  Unlink
-                </button>
+                  <option value="tasks">Individual tasks</option>
+                  <option value="area">Area</option>
+                  <option value="tag">Tag</option>
+                </select>
+              </label>
+              <Show when={scope() === "tag"}>
+                <label>
+                  Tag
+                  <select name="tag" required>
+                    <option value="">Choose a tag</option>
+                    <For each={privateTags() ?? []} keyed={(tag) => tag._id}>
+                      {(tag) => <option value={tag()._id}>{tag().name}</option>}
+                    </For>
+                  </select>
+                </label>
+              </Show>
+              <Show when={scope() === "area"}>
+                <label>
+                  Area
+                  <select name="area" required>
+                    <option value="">Choose an area</option>
+                    <For each={privateAreas() ?? []} keyed={(area) => area._id}>
+                      {(area) => (
+                        <option value={area()._id}>{area().name}</option>
+                      )}
+                    </For>
+                  </select>
+                </label>
+              </Show>
+              <Show when={scope() === "tasks"}>
+                <fieldset class="space-assignee-picker">
+                  <legend>Tasks</legend>
+                  <For
+                    each={(privateItems() ?? []).filter(
+                      (item) =>
+                        item.workspaceId === source() && item.type === "Task",
+                    )}
+                    keyed={(item) => item._id}
+                    fallback={
+                      <p class="collab-muted">No tasks in this workspace.</p>
+                    }
+                  >
+                    {(item) => (
+                      <label>
+                        <input type="checkbox" name="task" value={item()._id} />{" "}
+                        {item().title}
+                      </label>
+                    )}
+                  </For>
+                </fieldset>
+              </Show>
+              <details class="space-comment-extra">
+                <summary>Choose which details to include</summary>
+                <label class="space-check">
+                  <input type="checkbox" name="children" /> Include child Tasks
+                </label>
+                <label class="space-check">
+                  <input type="checkbox" name="description" /> Include
+                  descriptions
+                </label>
+                <label class="space-check">
+                  <input type="checkbox" name="dates" /> Include due dates
+                </label>
+              </details>
+            </Show>
+            <footer>
+              <button type="button" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+              <button class="primary-action" type="submit" disabled={!source()}>
+                Review tasks
+              </button>
+            </footer>
+          </form>
+          <Show when={selectionError()}>
+            <p class="collab-error" role="alert">
+              {selectionError()}
+            </p>
+          </Show>
+          <Show when={selection()} keyed>
+            {(request) => (
+              <Errored
+                fallback={(error) => (
+                  <p class="collab-error" role="alert">
+                    {toError(error()).message}
+                  </p>
+                )}
+              >
+                <Loading fallback={<p>Preparing preview…</p>}>
+                  <TransferPreview
+                    request={request}
+                    areas={items
+                      .areas()
+                      .filter((area) => area.workspaceId === props.workspaceId)}
+                    onDone={() => {
+                      setOpen(false);
+                      setSelection(undefined);
+                      setShared(true);
+                    }}
+                    onBack={() => setSelection(undefined)}
+                  />
+                </Loading>
+              </Errored>
+            )}
+          </Show>
+        </WorkspaceDialog>
+      </Show>
+      <Show when={shared()}>
+        <p class="collab-notice" role="status">
+          Tasks shared.{" "}
+          <a href="/app/collaboration?section=tasks">Open workspace tasks</a>
+        </p>
+      </Show>
+      <Feedback operations={operations} />
+      <For
+        each={links() ?? []}
+        keyed={(entry) => entry.id}
+        fallback={
+          <WorkspaceEmpty
+            icon="share"
+            title="No linked tasks"
+            text="Linked tasks appear here. Tasks you copy or move appear in the workspace task list."
+          />
+        }
+      >
+        {(entry) => (
+          <div class="space-directory-row">
+            <span class="space-tile-icon">
+              <Icon name="checkSquare" size={18} />
+            </span>
+            <div>
+              <strong>{entry().title}</strong>{" "}
+              <small>
+                Shared by {entry().by}
+                {entry().dueDate ? " · " + entry().dueDate : ""}
+              </small>
+              <Show when={entry().description}>
+                <p>{entry().description}</p>
               </Show>
             </div>
-          )}
-        </For>
-      </Card>
-    </div>
+            <Show
+              when={
+                entry().mine || workspaces.activeWorkspace()?.role === "owner"
+              }
+            >
+              <button
+                type="button"
+                disabled={operations.pending()}
+                onClick={() =>
+                  void operations.run(
+                    () =>
+                      unlink({
+                        workspaceId: props.workspaceId,
+                        shareId: entry().id,
+                      }),
+                    "Sharing ended",
+                  )
+                }
+              >
+                Unlink
+              </button>
+            </Show>
+          </div>
+        )}
+      </For>
+    </section>
   );
 }
 
@@ -376,6 +478,7 @@ function TransferPreview(props: {
   request: Selection;
   areas: { _id: Id<"areas">; name: string }[];
   onDone: () => void;
+  onBack: () => void;
 }) {
   const preview = createQuery(api.sharing.preview, () => props.request);
   const apply = createMutation(api.sharing.apply);
@@ -384,7 +487,10 @@ function TransferPreview(props: {
   const requestId = crypto.randomUUID();
   return (
     <>
-      <h4>Preview</h4>
+      <p>
+        {preview()?.length ?? 0} {preview()?.length === 1 ? "task" : "tasks"}{" "}
+        from your personal workspace
+      </p>
       <For each={preview() ?? []} keyed={(item) => item.id}>
         {(item) => (
           <div class="collab-row">
@@ -402,15 +508,8 @@ function TransferPreview(props: {
       </For>
       <Feedback operations={operations} />
       <form
-        class="collab-form"
+        class="space-form"
         onSubmit={operations.submit(async (data) => {
-          if (
-            mode() === "move" &&
-            !window.confirm(
-              "Transfer these Tasks to the shared Workspace? Unselected child Items stay private. Moved Tasks start unassigned.",
-            )
-          )
-            return;
           await apply({
             ...props.request,
             requestId,
@@ -435,9 +534,9 @@ function TransferPreview(props: {
               setMode(event.currentTarget.value as "copy" | "link" | "move")
             }
           >
-            <option value="copy">Copy</option>
-            <option value="link">Link</option>
-            <option value="move">Move</option>
+            <option value="copy">Copy tasks into this workspace</option>
+            <option value="link">Share a live, read-only view</option>
+            <option value="move">Move tasks into this workspace</option>
           </select>
         </label>
         <Show when={mode() !== "link"}>
@@ -450,11 +549,11 @@ function TransferPreview(props: {
               </For>
             </select>
           </label>
-          <label>
+          <label class="space-check">
             <input type="checkbox" name="tags" /> Copy tag names
           </label>
           <Show when={preview()?.some((row) => row.duplicate)}>
-            <label>
+            <label class="space-check">
               <input type="checkbox" name="duplicates" required /> Allow
               matching titles
             </label>
@@ -467,16 +566,33 @@ function TransferPreview(props: {
         </p>
         <Show when={mode() === "move"}>
           <p class="collab-muted">
-            Include existing descriptions, dates, and tags to preserve them
-            during a Move.
+            Unselected child tasks stay private. Moved tasks start unassigned.
+            Only the selected fields are transferred.
           </p>
+          <label class="space-check">
+            <input type="checkbox" required /> I want to move these tasks out of
+            my personal workspace
+          </label>
         </Show>
-        <button
-          class="primary-action"
-          disabled={operations.pending() || !preview()?.length}
-        >
-          Confirm {mode()}
-        </button>
+        <footer>
+          <button
+            type="button"
+            disabled={operations.pending()}
+            onClick={props.onBack}
+          >
+            Back
+          </button>
+          <button
+            class="primary-action"
+            disabled={operations.pending() || !preview()?.length}
+          >
+            {mode() === "copy"
+              ? "Copy tasks"
+              : mode() === "link"
+                ? "Share links"
+                : "Move tasks"}
+          </button>
+        </footer>
       </form>
     </>
   );

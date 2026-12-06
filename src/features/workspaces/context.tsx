@@ -34,7 +34,7 @@ interface WorkspaceModel {
   clearError: () => void;
   createWorkspace: (name: string, shared?: boolean) => void;
   renameWorkspace: (workspaceId: Id<"workspaces">, name: string) => void;
-  selectWorkspace: (workspaceId: Id<"workspaces">) => void;
+  selectWorkspace: (workspaceId: Id<"workspaces">) => Promise<boolean>;
   archiveWorkspace: (workspaceId: Id<"workspaces">) => void;
   restoreWorkspace: (workspaceId: Id<"workspaces">) => void;
   deleteWorkspace: (
@@ -140,19 +140,18 @@ export function WorkspaceProvider(props: ParentProps) {
   });
 
   const selectWorkspace = action(function* (workspaceId: Id<"workspaces">) {
-    if (
-      workspaceId === state.activeWorkspaceId ||
-      workspaceId.startsWith("temp-")
-    )
-      return;
+    if (workspaceId === state.activeWorkspaceId) return true;
+    if (workspaceId.startsWith("temp-")) return false;
     setError(null);
     setState((draft) => {
       draft.activeWorkspaceId = workspaceId;
     });
     try {
       yield selectWorkspaceMutation({ workspaceId });
+      return true;
     } catch (reason) {
       recordFailure(reason);
+      return false;
     }
   });
 

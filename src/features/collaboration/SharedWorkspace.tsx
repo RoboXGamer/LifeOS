@@ -1,29 +1,57 @@
-import { createEffect, createSignal, For, Show, untrack } from "solid-js";
-import { useLocation } from "@solidjs/router";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
-import { createConvexAction, createMutation, createQuery } from "../../convex";
-import { useItems } from "../items/context";
+import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import { createMutation, createQuery } from "../../convex";
+import { Icon, type IconName } from "../../Icon";
+import { useItems, type ItemView } from "../items/context";
 import { useItemPanelRoute } from "../items/routing";
-import { workspaceDateKey } from "../items/dates";
-import { Card, Feedback, field, useClock, useOperation, type Team } from "./ui";
+import { dateFromKey, workspaceDateKey } from "../items/dates";
 import { WorkspaceCalendar } from "./WorkspaceCalendar";
 import { GoalSummary, Productivity } from "./Productivity";
 import { Sharing } from "./Sharing";
-import { TeamTools } from "./TeamTools";
-import { Icon } from "../../Icon";
+import { FocusSessions, WorkspaceNotes } from "./TeamTools";
+import { WorkspacePeople } from "./WorkspacePeople";
+import { AssigneePicker } from "./TaskDetails";
+import {
+  Feedback,
+  field,
+  MemberAvatar,
+  useClock,
+  useOperation,
+  WorkspaceDialog,
+  WorkspaceEmpty,
+  type Team,
+} from "./ui";
 
-const tabs = [
-  "Overview",
-  "Tasks",
-  "Calendar",
-  "Sharing",
-  "Goals & routines",
-  "Team",
-] as const;
+const route = "/app/collaboration";
+const sections = [
+  { id: "tasks", label: "Tasks", icon: "checkSquare" },
+  { id: "calendar", label: "Calendar", icon: "calendar" },
+  { id: "notes", label: "Notes", icon: "description" },
+  { id: "people", label: "People", icon: "users" },
+  { id: "activity", label: "Activity", icon: "clock" },
+] as const satisfies ReadonlyArray<{
+  id: string;
+  label: string;
+  icon: IconName;
+}>;
+const more = [
+  { id: "goals", label: "Goals and routines", icon: "flag" },
+  { id: "sharing", label: "Personal sharing", icon: "share" },
+] as const satisfies ReadonlyArray<{
+  id: string;
+  label: string;
+  icon: IconName;
+}>;
 
-export function SharedWorkspace(props: { workspaceId: Id<"workspaces"> }) {
+export function SharedWorkspace(props: {
+  workspaceId: Id<"workspaces">;
+  invitationCount: number;
+  onCreateWorkspace: () => void;
+}) {
   const location = useLocation();
+  const navigate = useNavigate();
   const team = createQuery(api.collaboration.overview, () => ({
     workspaceId: props.workspaceId,
   }));
@@ -32,179 +60,138 @@ export function SharedWorkspace(props: { workspaceId: Id<"workspaces"> }) {
     () => ({ workspaceId: props.workspaceId }),
     { initialValue: [] },
   );
-  const [tab, setTab] = createSignal<(typeof tabs)[number]>(
-    untrack(() =>
-      location.query.task
-        ? "Tasks"
-        : location.query.discussion
-          ? "Team"
-          : "Overview",
-    ),
-  );
-  const items = useItems();
-  const panel = useItemPanelRoute();
-  const now = useClock();
-  createEffect(
-    () =>
-      typeof location.query.task === "string"
-        ? `task:${location.query.task}`
-        : typeof location.query.discussion === "string"
-          ? `discussion:${location.query.discussion}`
-          : "",
-    (shortcut) => {
-      if (shortcut.startsWith("task:")) setTab("Tasks");
-      else if (shortcut.startsWith("discussion:")) setTab("Team");
-    },
-  );
-  const tasks = () =>
-    items.activeItems.filter(
-      (item) => item.workspaceId === props.workspaceId && item.type === "Task",
-    );
-
+  const section = () =>
+    [...sections, ...more].find((entry) => entry.id === location.query.section)
+      ?.id ?? "tasks";
   return (
     <Show
       when={team()}
-      fallback={<p role="status">Shared Workspace unavailable.</p>}
+      fallback={<p role="status">This workspace is unavailable.</p>}
     >
       {(view) => (
         <>
-          <nav aria-label="Collaboration sections" class="collab-tabs">
-            <For each={tabs}>
-              {(entry) => (
-                <button
-                  type="button"
-                  aria-pressed={tab() === entry ? "true" : "false"}
-                  onClick={() => setTab(entry)}
-                >
-                  {entry}
-                </button>
-              )}
-            </For>
-          </nav>
-          <Show when={tab() === "Overview"}>
-            <div class="collab-overview-head">
+          <header class="space-workspace-header">
+            <a class="space-back" href={`${route}?section=workspaces`}>
+              <Icon name="grid" size={14} /> All workspaces
+              <Show when={props.invitationCount > 0}>
+                <span class="space-count">
+                  {props.invitationCount}{" "}
+                  {props.invitationCount === 1 ? "invitation" : "invitations"}
+                </span>
+              </Show>
+            </a>
+            <div class="space-workspace-name">
+              <span class="space-workspace-icon" aria-hidden="true">
+                {view().name.slice(0, 2).toUpperCase()}
+              </span>
               <div>
-                <span class="collab-eyebrow">SHARED WORKSPACE</span>
-                <h3>Your team at a glance</h3>
-                <p>Keep track of what’s moving and what needs attention.</p>
+                <h2>{view().name}</h2>
+                <a class="space-member-link" href={`${route}?section=people`}>
+                  {view().members.length}{" "}
+                  {view().members.length === 1 ? "person" : "people"}
+                </a>
               </div>
-              <button type="button" onClick={() => setTab("Tasks")}>
-                Open task board <Icon name="chevronRight" size={15} />
-              </button>
+              <details class="space-menu space-workspace-menu">
+                <summary aria-label="Workspace actions">
+                  <Icon name="more" size={21} />
+                </summary>
+                <div>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.currentTarget
+                        .closest("details")
+                        ?.removeAttribute("open");
+                      props.onCreateWorkspace();
+                    }}
+                  >
+                    <Icon name="plus" size={16} /> New shared workspace
+                  </button>
+                </div>
+              </details>
             </div>
-            <div class="collab-metrics">
-              <div>
-                <span class="collab-metric-icon">
-                  <Icon name="checkSquare" size={18} />
-                </span>
-                <span>
-                  <small>OPEN TASKS</small>
-                  <strong>
-                    {tasks().filter((item) => item.status !== "Done").length}
-                  </strong>
-                </span>
-              </div>
-              <div>
-                <span class="collab-metric-icon collab-metric-green">
-                  <Icon name="chart" size={18} />
-                </span>
-                <span>
-                  <small>COMPLETED</small>
-                  <strong>
-                    {tasks().filter((item) => item.status === "Done").length}
-                  </strong>
-                </span>
-              </div>
-              <div>
-                <span class="collab-metric-icon collab-metric-blue">
-                  <Icon name="users" size={18} />
-                </span>
-                <span>
-                  <small>MEMBERS</small>
-                  <strong>{view().members.length}</strong>
-                </span>
-              </div>
-            </div>
-            <div class="collab-grid">
-              <Card title="Upcoming deadlines">
-                <For
-                  each={items.activeItems
-                    .filter(
-                      (item) =>
-                        item.workspaceId === props.workspaceId &&
-                        item.dueDate &&
-                        item.dueDate >=
-                          workspaceDateKey(now(), view().timezone) &&
-                        item.status !== "Done",
-                    )
-                    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
-                    .slice(0, 6)}
-                  fallback={<p>No dated work.</p>}
+            <nav class="space-nav" aria-label="Workspace navigation">
+              <For each={sections}>
+                {(entry) => (
+                  <a
+                    href={`${route}?section=${entry.id}`}
+                    aria-current={section() === entry.id ? "page" : undefined}
+                  >
+                    <Icon name={entry.icon} size={17} />
+                    {entry.label}
+                  </a>
+                )}
+              </For>
+              <details class="space-menu space-nav-more">
+                <summary
+                  class={{
+                    current: more.some((entry) => entry.id === section()),
+                  }}
                 >
-                  {(item) => (
-                    <div class="collab-row">
-                      <button
-                        type="button"
-                        onClick={() => panel.openItem(item._id)}
+                  <Icon name="more" size={17} /> More
+                </summary>
+                <div>
+                  <For each={more}>
+                    {(entry) => (
+                      <a
+                        href={`${route}?section=${entry.id}`}
+                        aria-current={
+                          section() === entry.id ? "page" : undefined
+                        }
+                        onClick={(event) =>
+                          event.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open")
+                        }
                       >
-                        {item.title}
-                      </button>
-                      <time>{item.dueDate}</time>
-                    </div>
-                  )}
-                </For>
-                <button type="button" onClick={() => setTab("Calendar")}>
-                  Open shared calendar
-                </button>
-              </Card>
-              <Sharing workspaceId={props.workspaceId} summaryOnly />
-              <GoalSummary
-                workspaceId={props.workspaceId}
-                timezone={view().timezone}
-              />
-              <Card title="Activity">
-                <For
-                  each={view().activity}
-                  keyed={(entry) => entry._id}
-                  fallback={<p>No activity yet.</p>}
-                >
-                  {(entry) => (
-                    <div class="collab-row">
-                      <span>
-                        {entry().actor} · {entry().kind}
-                      </span>
-                      <small>{new Date(entry().at).toLocaleString()}</small>
-                    </div>
-                  )}
-                </For>
-              </Card>
-            </div>
-          </Show>
-          <Show when={tab() === "Tasks"}>
-            <SharedTasks workspaceId={props.workspaceId} team={view()} />
-          </Show>
-          <Show when={tab() === "Calendar"}>
-            <WorkspaceCalendar
+                        <Icon name={entry.icon} size={16} />
+                        {entry.label}
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </details>
+            </nav>
+          </header>
+          <Show when={section() === "tasks"}>
+            <WorkspaceTasks
               workspaceId={props.workspaceId}
               team={view()}
               assignments={assignments() ?? []}
             />
           </Show>
-          <Show when={tab() === "Sharing"}>
-            <Sharing workspaceId={props.workspaceId} />
+          <Show when={section() === "calendar"}>
+            <div class="space-area-stack">
+              <WorkspaceCalendar
+                workspaceId={props.workspaceId}
+                team={view()}
+                assignments={assignments() ?? []}
+              />
+              <FocusSessions workspaceId={props.workspaceId} team={view()} />
+            </div>
           </Show>
-          <Show when={tab() === "Goals & routines"}>
+          <Show when={section() === "notes"}>
+            <WorkspaceNotes workspaceId={props.workspaceId} />
+          </Show>
+          <Show when={section() === "people"}>
+            <WorkspacePeople
+              workspaceId={props.workspaceId}
+              team={view()}
+              onLeave={() => navigate(`${route}?section=workspaces`)}
+            />
+          </Show>
+          <Show when={section() === "activity"}>
+            <WorkspaceActivity team={view()} workspaceId={props.workspaceId} />
+          </Show>
+          <Show when={section() === "goals"}>
             <Productivity
               workspaceId={props.workspaceId}
               canManage={view().role !== "member"}
               timezone={view().timezone}
             />
           </Show>
-          <Show when={tab() === "Team"}>
-            <div class="collab-grid">
-              <Membership workspaceId={props.workspaceId} team={view()} />
-              <TeamTools workspaceId={props.workspaceId} team={view()} />
-            </div>
+          <Show when={section() === "sharing"}>
+            <Sharing workspaceId={props.workspaceId} />
           </Show>
         </>
       )}
@@ -212,131 +199,319 @@ export function SharedWorkspace(props: { workspaceId: Id<"workspaces"> }) {
   );
 }
 
-function SharedTasks(props: { workspaceId: Id<"workspaces">; team: Team }) {
-  const location = useLocation();
+type TaskScope = "open" | "mine" | "complete";
+
+function WorkspaceTasks(props: {
+  workspaceId: Id<"workspaces">;
+  team: Team;
+  assignments: Doc<"taskAssignments">[];
+}) {
   const items = useItems();
   const panel = useItemPanelRoute();
   const operations = useOperation();
-  const [selected, setSelected] = createSignal<Id<"items"> | undefined>(
-    untrack(() =>
-      typeof location.query.task === "string"
-        ? (location.query.task as Id<"items">)
-        : undefined,
-    ),
-  );
+  const markDone = createMutation(api.items.setTaskDone);
+  const [scope, setScope] = createSignal<TaskScope>("open");
   const [board, setBoard] = createSignal(false);
-  createEffect(
-    () => location.query.task,
-    (id) => {
-      if (typeof id === "string") setSelected(id as Id<"items">);
-    },
-  );
-  const assignments = createQuery(
-    api.collaboration.assignments,
-    () => ({ workspaceId: props.workspaceId }),
-    { initialValue: [] },
-  );
-  const assign = createMutation(api.collaboration.assign);
-  const complete = createMutation(api.items.setTaskDone);
-  const reopen = createMutation(api.collaboration.reopen);
-  const waive = createMutation(api.collaboration.resolveVacancy);
-  const tasks = () =>
+  const [creating, setCreating] = createSignal(false);
+  const now = useClock();
+  const today = () => workspaceDateKey(now(), props.team.timezone);
+  const tasks = createMemo(() =>
     items.activeItems.filter(
       (item) => item.workspaceId === props.workspaceId && item.type === "Task",
+    ),
+  );
+  const byTask = createMemo(() => {
+    const index = new Map<Id<"items">, Doc<"taskAssignments">[]>();
+    for (const row of props.assignments) {
+      if (row.state === "waived") continue;
+      const entries = index.get(row.itemId) ?? [];
+      entries.push(row);
+      index.set(row.itemId, entries);
+    }
+    return index;
+  });
+  const mine = (item: ItemView) =>
+    byTask()
+      .get(item._id)
+      ?.some(
+        (row) => row.profileId === props.team.me && row.state === "pending",
+      );
+  const visible = (value: TaskScope) =>
+    tasks().filter((item) =>
+      value === "complete"
+        ? item.status === "Done"
+        : item.status !== "Done" && (value === "open" || mine(item)),
     );
-  const selectedTask = () => tasks().find((item) => item._id === selected());
-  const rows = () =>
-    (assignments() ?? []).filter(
-      (row) => row.itemId === selected() && row.state !== "waived",
-    );
-  const [assignmentDraft, setAssignmentDraft] = createSignal<{
-    itemId: Id<"items"> | undefined;
-    mode: "all" | "single";
-    profiles: Id<"profiles">[];
-  }>();
-  const assignment = () => {
-    const draft = assignmentDraft();
-    return draft && draft.itemId === selected()
-      ? draft
-      : {
-          itemId: selected(),
-          mode: selectedTask()?.sharedCompletion ?? "all",
-          profiles: rows()
-            .filter((row) => row.state !== "vacant")
-            .map((row) => row.profileId),
-        };
+  const rows = createMemo(() =>
+    [...visible(scope())].sort(
+      (a, b) =>
+        (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") ||
+        b.createdAt - a.createdAt,
+    ),
+  );
+  const filters: { id: TaskScope; name: string }[] = [
+    { id: "open", name: "Open" },
+    { id: "mine", name: "Assigned to me" },
+    { id: "complete", name: "Completed" },
+  ];
+  const taskInfo = (item: ItemView) => {
+    const assignments = byTask().get(item._id) ?? [];
+    return {
+      members: props.team.members.filter((member) =>
+        assignments.some(
+          (row) => row.profileId === member.profileId && row.state !== "vacant",
+        ),
+      ),
+      vacant: assignments.some((row) => row.state === "vacant"),
+      done: assignments.filter((row) => row.state === "done").length,
+      count: assignments.length,
+    };
   };
-  const memberName = (id: Id<"profiles">) =>
-    props.team.members.find((member) => member.profileId === id)?.name ??
-    "Former member";
-  const canManage = () => props.team.role !== "member";
-
   return (
-    <Card title="Shared Tasks">
-      <div class="collab-actions">
-        <button
-          type="button"
-          class="primary-action"
-          onClick={() => panel.createItem()}
-        >
-          New Item
-        </button>
-        <button
-          type="button"
-          aria-pressed={!board() ? "true" : "false"}
-          onClick={() => setBoard(false)}
-        >
-          List
-        </button>
-        <button
-          type="button"
-          aria-pressed={board() ? "true" : "false"}
-          onClick={() => setBoard(true)}
-        >
-          Board
-        </button>
-      </div>
+    <section class="space-surface space-tasks">
+      <header class="space-section-head">
+        <div>
+          <h3>Tasks</h3>
+          <p>See what needs doing and who’s on it.</p>
+        </div>
+        <div class="collab-actions">
+          <button
+            type="button"
+            aria-pressed={board() ? "true" : "false"}
+            onClick={() => setBoard(!board())}
+          >
+            <Icon name={board() ? "list" : "grid"} size={16} />{" "}
+            {board() ? "List view" : "Board view"}
+          </button>
+          <button
+            class="primary-action"
+            type="button"
+            onClick={() => setCreating(true)}
+          >
+            <Icon name="plus" size={17} /> New task
+          </button>
+        </div>
+      </header>
       <Feedback operations={operations} />
+      <Show when={tasks().length > 0 || board()}>
+        <div class="space-segments" aria-label="Filter tasks">
+          <For each={filters}>
+            {(filter) => (
+              <button
+                type="button"
+                aria-pressed={scope() === filter.id ? "true" : "false"}
+                onClick={() => {
+                  setScope(filter.id);
+                  setBoard(false);
+                }}
+              >
+                {filter.name} <small>{visible(filter.id).length}</small>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
       <Show
         when={board()}
         fallback={
-          <For
-            each={tasks()}
-            keyed={(item) => item._id}
-            fallback={<p>No Tasks yet.</p>}
+          <Show
+            when={rows().length > 0}
+            fallback={
+              <WorkspaceEmpty
+                icon="checkSquare"
+                title={
+                  tasks().length === 0
+                    ? "Start with a task"
+                    : scope() === "mine"
+                      ? "Nothing assigned to you"
+                      : scope() === "complete"
+                        ? "No completed tasks yet"
+                        : "You’re all caught up"
+                }
+                text={
+                  tasks().length === 0
+                    ? "Add something the workspace can work on together."
+                    : undefined
+                }
+              >
+                <Show when={tasks().length === 0}>
+                  <a href={`${route}?section=sharing`}>
+                    Share an existing task
+                  </a>
+                  <Show
+                    when={
+                      props.team.role !== "member" &&
+                      props.team.members.length === 1
+                    }
+                  >
+                    <a href={`${route}?section=people`}>
+                      Invite someone to work with
+                    </a>
+                  </Show>
+                </Show>
+              </WorkspaceEmpty>
+            }
           >
-            {(item) => (
-              <div class="collab-row">
-                <button
-                  type="button"
-                  aria-pressed={selected() === item()._id ? "true" : "false"}
-                  onClick={() => setSelected(item()._id)}
-                >
-                  {item().title}
-                </button>
-                <small>{item().status ?? "Todo"}</small>
+            <div class="space-task-table">
+              <div class="space-task-columns" aria-hidden="true">
+                <span>Task</span>
+                <span>Assigned to</span>
+                <span>Due</span>
+                <span>Status</span>
               </div>
-            )}
-          </For>
+              <For each={rows()} keyed={(item) => item._id}>
+                {(item) => {
+                  const info = () => taskInfo(item());
+                  return (
+                    <div class="space-task-row">
+                      <button
+                        type="button"
+                        class="space-task-title"
+                        onClick={() => panel.openItem(item()._id)}
+                      >
+                        <Icon name="checkSquare" size={17} />
+                        <span>{item().title}</span>
+                      </button>
+                      <span class="space-task-members">
+                        <Show
+                          when={info().members.length}
+                          fallback={
+                            <small>
+                              {info().vacant
+                                ? "Needs reassignment"
+                                : "Unassigned"}
+                            </small>
+                          }
+                        >
+                          <span
+                            class="space-avatar-stack"
+                            aria-label={info()
+                              .members.map((person) => person.name)
+                              .join(", ")}
+                            title={info()
+                              .members.map((person) => "@" + person.name)
+                              .join(", ")}
+                          >
+                            <For each={info().members.slice(0, 3)}>
+                              {(person) => (
+                                <MemberAvatar
+                                  name={person.name}
+                                  color={person.color}
+                                  size="small"
+                                />
+                              )}
+                            </For>
+                          </span>
+                          <small>
+                            {info().members.length === 1
+                              ? "@" + info().members[0].name
+                              : `${info().members.length} people`}
+                          </small>
+                          <Show when={info().vacant}>
+                            <small title="Needs reassignment">
+                              · Needs review
+                            </small>
+                          </Show>
+                        </Show>
+                      </span>
+                      <span
+                        class={{
+                          "space-overdue":
+                            !!item().dueDate &&
+                            item().dueDate! < today() &&
+                            item().status !== "Done",
+                        }}
+                      >
+                        {item().dueDate ? (
+                          <time datetime={item().dueDate}>
+                            {item().dueDate === today()
+                              ? "Today"
+                              : dateFromKey(item().dueDate!).toLocaleDateString(
+                                  undefined,
+                                  { month: "short", day: "numeric" },
+                                )}
+                          </time>
+                        ) : (
+                          <span class="collab-muted">–</span>
+                        )}
+                      </span>
+                      <span class="space-task-state">
+                        <Show
+                          when={mine(item())}
+                          fallback={
+                            <span
+                              class="space-role"
+                              data-status={item().status ?? "Todo"}
+                            >
+                              {item().status === "Done"
+                                ? "Done"
+                                : info().count > 1
+                                  ? `${info().done}/${info().count} done`
+                                  : item().status === "In Progress"
+                                    ? "In progress"
+                                    : "To do"}
+                            </span>
+                          }
+                        >
+                          <button
+                            type="button"
+                            disabled={operations.pending()}
+                            onClick={() =>
+                              void operations.run(
+                                () =>
+                                  markDone({ itemId: item()._id, done: true }),
+                                "Your part is complete",
+                              )
+                            }
+                          >
+                            {info().count > 1
+                              ? "Complete my part"
+                              : "Mark done"}
+                          </button>
+                        </Show>
+                      </span>
+                    </div>
+                  );
+                }}
+              </For>
+            </div>
+          </Show>
         }
       >
-        <div class="collab-kanban">
-          <For each={["Todo", "In Progress", "Done"] as const}>
-            {(state) => (
+        <div class="collab-kanban space-board">
+          <For
+            each={[
+              { status: "Todo", title: "To do" },
+              { status: "In Progress", title: "In progress" },
+              { status: "Done", title: "Done" },
+            ]}
+          >
+            {(column) => (
               <section>
-                <h4>{state}</h4>
+                <h4>
+                  {column.title}{" "}
+                  <span class="space-count">
+                    {
+                      tasks().filter(
+                        (item) => (item.status ?? "Todo") === column.status,
+                      ).length
+                    }
+                  </span>
+                </h4>
                 <For
                   each={tasks().filter(
-                    (item) => (item.status ?? "Todo") === state,
+                    (item) => (item.status ?? "Todo") === column.status,
                   )}
                   keyed={(item) => item._id}
+                  fallback={<p>No tasks</p>}
                 >
                   {(item) => (
                     <button
                       type="button"
-                      onClick={() => setSelected(item()._id)}
+                      onClick={() => panel.openItem(item()._id)}
                     >
                       {item().title}
+                      <Icon name="chevronRight" size={15} />
                     </button>
                   )}
                 </For>
@@ -345,472 +520,168 @@ function SharedTasks(props: { workspaceId: Id<"workspaces">; team: Team }) {
           </For>
         </div>
       </Show>
-      <Show
-        when={selectedTask()}
-        fallback={
-          <p class="collab-muted">Choose a Task to see its assignments.</p>
-        }
-      >
-        {(task) => (
-          <section aria-label="Task assignments">
-            <h4>{task().title}</h4>
-            <button type="button" onClick={() => panel.openItem(task()._id)}>
-              Open Item details
-            </button>
-            <Show when={task()._id} keyed>
-              {(itemId) => (
-                <TaskAssistant
-                  workspaceId={props.workspaceId}
-                  itemId={itemId}
-                  title={task().title}
-                />
-              )}
-            </Show>
-            <For
-              each={rows()}
-              keyed={(row) => row._id}
-              fallback={<p>Unassigned</p>}
-            >
-              {(row) => (
-                <div class="collab-row">
-                  <span>
-                    {memberName(row().profileId)} ·{" "}
-                    {row().state === "vacant"
-                      ? "Needs reassignment"
-                      : row().state}
-                  </span>
-                  <Show
-                    when={
-                      row().state === "pending" &&
-                      row().profileId === props.team.me
-                    }
-                  >
-                    <button
-                      type="button"
-                      disabled={operations.pending()}
-                      onClick={() =>
-                        void operations.run(
-                          () => complete({ itemId: task()._id, done: true }),
-                          "Your part is complete",
-                        )
-                      }
-                    >
-                      Complete my part
-                    </button>
-                  </Show>
-                  <Show
-                    when={
-                      row().state === "done" &&
-                      (canManage() || row().profileId === props.team.me) &&
-                      props.team.members.some(
-                        (member) => member.profileId === row().profileId,
-                      )
-                    }
-                  >
-                    <button
-                      type="button"
-                      disabled={operations.pending()}
-                      onClick={() =>
-                        void operations.run(() =>
-                          reopen({
-                            itemId: task()._id,
-                            profileId: row().profileId,
-                          }),
-                        )
-                      }
-                    >
-                      Reopen assignment
-                    </button>
-                  </Show>
-                  <Show when={canManage() && row().state === "vacant"}>
-                    <form
-                      class="collab-form"
-                      onSubmit={operations.submit((data) =>
-                        waive({
-                          assignmentId: row()._id,
-                          replacement:
-                            (field(data, "member") as Id<"profiles">) ||
-                            undefined,
-                        }),
-                      )}
-                    >
-                      <label>
-                        Vacant assignment
-                        <select name="member">
-                          <option value="">Waive</option>
-                          <For
-                            each={props.team.members.filter(
-                              (member) =>
-                                !rows().some(
-                                  (entry) =>
-                                    entry.profileId === member.profileId &&
-                                    entry.state !== "vacant",
-                                ),
-                            )}
-                            keyed={(member) => member.profileId}
-                          >
-                            {(member) => (
-                              <option value={member().profileId}>
-                                {member().name}
-                              </option>
-                            )}
-                          </For>
-                        </select>
-                      </label>
-                      <button disabled={operations.pending()}>
-                        Resolve assignment
-                      </button>
-                    </form>
-                  </Show>
-                </div>
-              )}
-            </For>
-            <Show when={canManage() && task().status !== "Done"}>
-              <form
-                class="collab-form"
-                onSubmit={operations.submit(async () => {
-                  const draft = assignment();
-                  await assign({
-                    itemId: task()._id,
-                    profiles: draft.profiles,
-                    mode: draft.mode,
-                  });
-                  if (assignmentDraft() === draft)
-                    setAssignmentDraft(undefined);
-                }, false)}
-              >
-                <label>
-                  Completion rule
-                  <select
-                    name="mode"
-                    value={assignment().mode}
-                    onChange={(event) =>
-                      setAssignmentDraft({
-                        ...assignment(),
-                        mode:
-                          event.currentTarget.value === "single"
-                            ? "single"
-                            : "all",
-                      })
-                    }
-                  >
-                    <option value="all">Everyone completes</option>
-                    <option value="single">Single assignee</option>
-                  </select>
-                </label>
-                <fieldset>
-                  <legend>Assignees</legend>
-                  <For
-                    each={props.team.members}
-                    keyed={(member) => member.profileId}
-                  >
-                    {(member) => (
-                      <label>
-                        <input
-                          type="checkbox"
-                          name="assignee"
-                          value={member().profileId}
-                          checked={assignment().profiles.includes(
-                            member().profileId,
-                          )}
-                          onChange={(event) => {
-                            const draft = assignment();
-                            const profileId = member().profileId;
-                            setAssignmentDraft({
-                              ...draft,
-                              profiles: event.currentTarget.checked
-                                ? [...draft.profiles, profileId]
-                                : draft.profiles.filter(
-                                    (id) => id !== profileId,
-                                  ),
-                            });
-                          }}
-                        />{" "}
-                        {member().name}
-                      </label>
-                    )}
-                  </For>
-                </fieldset>
-                <button type="submit" disabled={operations.pending()}>
-                  Save assignments
-                </button>
-              </form>
-            </Show>
-          </section>
-        )}
+      <Show when={creating()}>
+        <NewTask
+          workspaceId={props.workspaceId}
+          team={props.team}
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            setScope("open");
+            panel.openItem(id);
+          }}
+        />
       </Show>
-    </Card>
+    </section>
   );
 }
 
-function TaskAssistant(props: {
+function NewTask(props: {
   workspaceId: Id<"workspaces">;
-  itemId: Id<"items">;
-  title: string;
+  team: Team;
+  onClose: () => void;
+  onCreated: (id: Id<"items">) => void;
 }) {
-  const available = createQuery(
-    api.assistant.available,
-    () => ({ workspaceId: props.workspaceId }),
-    { initialValue: false },
-  );
-  const suggest = createConvexAction(api.assistant.suggest);
   const operations = useOperation();
-  const [answer, setAnswer] = createSignal<{
-    itemId: Id<"items">;
-    text: string;
-  }>();
+  const create = createMutation(api.items.create);
+  const [assignees, setAssignees] = createSignal<Id<"profiles">[]>([]);
   return (
-    <Show when={available()}>
-      <details>
-        <summary>Suggest next steps with AI</summary>
-        <p class="collab-muted">
-          This sends the selected Task title and any context you enter to the
-          configured AI provider.
-        </p>
-        <form
-          class="collab-form"
-          onSubmit={operations.submit(async (data) => {
-            const itemId = props.itemId;
-            const text = await suggest({
-              itemId,
-              confirmTitle: props.title,
-              description: field(data, "context") || undefined,
-            });
-            setAnswer({ itemId, text });
-          }, false)}
-        >
-          <label>
-            Optional context
-            <textarea name="context" maxlength={1200} />
-          </label>
-          <label>
-            <input type="checkbox" required /> Send this context
-          </label>
-          <button disabled={operations.pending()}>Get draft steps</button>
-        </form>
-        <Feedback operations={operations} />
-        <Show when={answer()?.itemId === props.itemId}>
-          <p class="collab-ai-answer">{answer()?.text}</p>
-        </Show>
-      </details>
-    </Show>
-  );
-}
-
-function Membership(props: { workspaceId: Id<"workspaces">; team: Team }) {
-  const operations = useOperation();
-  const invite = createMutation(api.collaboration.invite);
-  const revoke = createMutation(api.collaboration.revokeInvitation);
-  const settings = createMutation(api.collaboration.memberSettings);
-  const workspaceSettings = createMutation(api.collaboration.workspaceSettings);
-  const remove = createMutation(api.collaboration.removeMember);
-  const changeRole = createMutation(api.collaboration.setMemberRole);
-  const transfer = createMutation(api.collaboration.transferOwnership);
-  const me = () =>
-    props.team.members.find((row) => row.profileId === props.team.me);
-  const canManage = () => props.team.role !== "member";
-  const owner = () => props.team.role === "owner";
-
-  return (
-    <Card title="Members">
+    <WorkspaceDialog
+      title="New task"
+      onClose={props.onClose}
+      pending={operations.pending()}
+    >
       <Feedback operations={operations} />
-      <For each={props.team.members} keyed={(member) => member.profileId}>
-        {(member) => (
-          <div class="collab-row">
-            <span>
-              <i
-                class="collab-dot"
-                style={{ "background-color": member().color }}
-              />
-              {member().name}{" "}
-              <small>
-                {member().role}
-                {member().availability ? " · " + member().availability : ""}
-              </small>
-            </span>
-            <Show when={member().role !== "owner"}>
-              <div class="collab-actions">
-                <Show when={owner() && member().profileId !== props.team.me}>
-                  <button
-                    type="button"
-                    disabled={operations.pending()}
-                    onClick={() =>
-                      void operations.run(() =>
-                        changeRole({
-                          workspaceId: props.workspaceId,
-                          profileId: member().profileId,
-                          role:
-                            member().role === "manager" ? "member" : "manager",
-                        }),
-                      )
-                    }
-                  >
-                    {member().role === "manager"
-                      ? "Make member"
-                      : "Make manager"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={operations.pending()}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "Transfer Workspace ownership to this member?",
-                        )
-                      )
-                        void operations.run(() =>
-                          transfer({
-                            workspaceId: props.workspaceId,
-                            profileId: member().profileId,
-                          }),
-                        );
-                    }}
-                  >
-                    Transfer ownership
-                  </button>
-                </Show>
-                <Show
-                  when={
-                    member().profileId === props.team.me ||
-                    owner() ||
-                    (canManage() && member().role === "member")
-                  }
-                >
-                  <button
-                    type="button"
-                    disabled={operations.pending()}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          member().profileId === props.team.me
-                            ? "Leave this Workspace?"
-                            : "Remove this member?",
-                        )
-                      )
-                        void operations.run(() =>
-                          remove({
-                            workspaceId: props.workspaceId,
-                            profileId: member().profileId,
-                          }),
-                        );
-                    }}
-                  >
-                    {member().profileId === props.team.me ? "Leave" : "Remove"}
-                  </button>
-                </Show>
-              </div>
-            </Show>
-          </div>
-        )}
-      </For>
       <form
-        class="collab-form"
-        onSubmit={operations.submit((data) => {
-          const availability = field(data, "availability");
-          return settings({
-            workspaceId: props.workspaceId,
-            color: field(data, "color"),
-            availability:
-              availability === "free" ||
-              availability === "busy" ||
-              availability === "open"
-                ? availability
-                : undefined,
-          });
-        }, false)}
+        class="space-form"
+        onSubmit={operations.submit(
+          async (data) => {
+            const id = await create({
+              workspaceId: props.workspaceId,
+              title: field(data, "title"),
+              type: "Task",
+              dueDate: field(data, "date") || null,
+              description: field(data, "description") || null,
+              assignees: assignees(),
+              areaId: null,
+              status: "Todo",
+              priority: null,
+              amount: null,
+              financialState: null,
+              parentId: null,
+              tags: [],
+            });
+            props.onCreated(id);
+          },
+          false,
+          "",
+        )}
       >
         <label>
-          Your colour
+          Task name
           <input
-            type="color"
-            name="color"
-            defaultValue={me()?.color ?? "#7654e8"}
+            name="title"
+            placeholder="What needs to be done?"
+            required
+            autofocus
+            maxlength={240}
           />
         </label>
         <label>
-          Availability
-          <select name="availability" value={me()?.availability ?? ""}>
-            <option value="">Private</option>
-            <option value="free">Free</option>
-            <option value="busy">Busy</option>
-            <option value="open">Open to collaboration</option>
-          </select>
+          Due date <small>Optional</small>
+          <input name="date" type="date" />
         </label>
-        <button disabled={operations.pending()}>Save preferences</button>
-      </form>
-      <Show when={canManage()}>
-        <form
-          class="collab-form"
-          onSubmit={operations.submit((data) =>
-            invite({
-              workspaceId: props.workspaceId,
-              username: field(data, "username"),
-              role: field(data, "role") === "manager" ? "manager" : "member",
-            }),
-          )}
-        >
-          <label>
-            Account username
-            <input name="username" required placeholder="@username" />
-          </label>
-          <Show when={owner()}>
-            <label>
-              Role
-              <select name="role">
-                <option value="member">Member</option>
-                <option value="manager">Manager</option>
-              </select>
-            </label>
+        <Show when={props.team.role !== "member"}>
+          <AssigneePicker
+            members={props.team.members}
+            selected={assignees()}
+            onChange={setAssignees}
+          />
+          <Show when={assignees().length > 1}>
+            <p class="collab-muted">
+              Everyone you assign completes their own part.
+            </p>
           </Show>
-          <button disabled={operations.pending()}>Invite</button>
-        </form>
-        <For each={props.team.pending} keyed={(invite) => invite._id}>
+        </Show>
+        <details class="space-comment-extra">
+          <summary>Add a description</summary>
+          <label>
+            Description
+            <textarea name="description" maxlength={5000} rows={3} />
+          </label>
+        </details>
+        <footer>
+          <button
+            type="button"
+            disabled={operations.pending()}
+            onClick={props.onClose}
+          >
+            Cancel
+          </button>
+          <button class="primary-action" disabled={operations.pending()}>
+            Create task
+          </button>
+        </footer>
+      </form>
+    </WorkspaceDialog>
+  );
+}
+
+function WorkspaceActivity(props: {
+  workspaceId: Id<"workspaces">;
+  team: Team;
+}) {
+  const items = useItems();
+  const panel = useItemPanelRoute();
+  return (
+    <div class="space-activity-layout">
+      <section class="space-surface">
+        <header class="space-section-head">
+          <h3>Recent activity</h3>
+        </header>
+        <For
+          each={props.team.activity}
+          keyed={(entry) => entry._id}
+          fallback={
+            <WorkspaceEmpty
+              icon="clock"
+              title="No activity yet"
+              text="Task updates and membership changes will appear here."
+            />
+          }
+        >
           {(entry) => (
-            <div class="collab-row">
+            <div class="space-directory-row">
+              <MemberAvatar name={entry().actor} />
               <span>
-                Invited {entry().name} · {entry().role}
+                <strong>{entry().actor}</strong>
+                <small>{entry().kind}</small>
               </span>
-              <Show when={owner() || entry().role === "member"}>
-                <button
-                  type="button"
-                  disabled={operations.pending()}
-                  onClick={() =>
-                    void operations.run(() =>
-                      revoke({
-                        workspaceId: props.workspaceId,
-                        inviteId: entry()._id,
-                      }),
-                    )
-                  }
-                >
-                  Revoke
-                </button>
+              <Show
+                when={
+                  items.itemById(entry().itemId)?.workspaceId ===
+                    props.workspaceId && entry().itemId
+                }
+                keyed
+              >
+                {(id) => (
+                  <button type="button" onClick={() => panel.openItem(id)}>
+                    View item
+                  </button>
+                )}
               </Show>
+              <time>{new Date(entry().at).toLocaleDateString()}</time>
             </div>
           )}
         </For>
-        <form
-          class="collab-form"
-          onSubmit={operations.submit(
-            (data) =>
-              workspaceSettings({
-                workspaceId: props.workspaceId,
-                timezone: field(data, "timezone"),
-              }),
-            false,
-          )}
-        >
-          <label>
-            Workspace time zone
-            <input
-              name="timezone"
-              defaultValue={props.team.timezone}
-              required
-            />
-          </label>
-          <button disabled={operations.pending()}>Save time zone</button>
-        </form>
-      </Show>
-    </Card>
+      </section>
+      <aside class="space-area-stack" aria-label="Workspace progress">
+        <GoalSummary
+          workspaceId={props.workspaceId}
+          timezone={props.team.timezone}
+        />
+        <Sharing workspaceId={props.workspaceId} summaryOnly />
+      </aside>
+    </div>
   );
 }

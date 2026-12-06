@@ -1,149 +1,245 @@
-import { createEffect, createSignal, For, Show, untrack } from "solid-js";
-import { useLocation } from "@solidjs/router";
+import { createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { createMutation, createQuery, useConvexClient } from "../../convex";
 import { useItems } from "../items/context";
 import { useItemPanelRoute } from "../items/routing";
 import {
-  Card,
   Feedback,
   field,
   useClock,
   useOperation,
+  MemberAvatar,
+  WorkspaceDialog,
+  WorkspaceEmpty,
   type Team,
   type Member,
 } from "./ui";
+import { Icon } from "../../Icon";
 
 const noteKinds = ["journal", "resource", "meeting", "retrospective"] as const;
 
-export function TeamTools(props: {
-  workspaceId: Id<"workspaces">;
-  team: Team;
-}) {
+export function WorkspaceNotes(props: { workspaceId: Id<"workspaces"> }) {
   const items = useItems();
   const panel = useItemPanelRoute();
   const operations = useOperation();
   const note = createMutation(api.team.createNote);
-  const [kind, setKind] = createSignal<(typeof noteKinds)[number]>("journal");
-  const sharedItems = () =>
-    items.activeItems.filter((item) => item.workspaceId === props.workspaceId);
-
+  type NoteKind = (typeof noteKinds)[number];
+  const [filter, setFilter] = createSignal<NoteKind | "all">("all");
+  const [kind, setKind] = createSignal<NoteKind>("journal");
+  const [composing, setComposing] = createSignal(false);
+  const [schedule, setSchedule] = createSignal(false);
+  const notes = () =>
+    items.activeItems
+      .filter(
+        (item) =>
+          item.workspaceId === props.workspaceId &&
+          item.type === "Note" &&
+          !item.automationGenerated &&
+          (filter() === "all" || item.tags.includes(filter())),
+      )
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  const newNote = () => {
+    const value = filter();
+    setKind(value === "all" ? "journal" : value);
+    setSchedule(false);
+    setComposing(true);
+  };
   return (
-    <>
-      <FocusSessions workspaceId={props.workspaceId} team={props.team} />
-      <Card title="Workspace notes">
-        <div class="collab-actions">
-          <For each={noteKinds}>
-            {(value) => (
-              <button
-                type="button"
-                aria-pressed={kind() === value ? "true" : "false"}
-                onClick={() => setKind(value)}
-              >
-                {value}
-              </button>
-            )}
-          </For>
+    <section class="space-surface">
+      <header class="space-section-head">
+        <div>
+          <h3>Notes</h3>
+          <p>
+            Keep decisions, meeting notes, and references where everyone can
+            find them.
+          </p>
         </div>
-        <Feedback operations={operations} />
-        <For
-          each={sharedItems().filter(
-            (item) => item.type === "Note" && item.tags.includes(kind()),
-          )}
-          keyed={(item) => item._id}
-          fallback={<p>No notes in this category.</p>}
-        >
-          {(item) => (
-            <div class="collab-row">
-              <button type="button" onClick={() => panel.openItem(item()._id)}>
-                {item().title}
-              </button>
-              <Show when={item().referenceUrl}>
-                {(href) => (
-                  <a href={href()} target="_blank" rel="noreferrer">
-                    Reference link
-                  </a>
-                )}
-              </Show>
-              <small>{item().dueDate}</small>
-            </div>
+        <button type="button" class="primary-action" onClick={newNote}>
+          <Icon name="plus" size={17} /> New note
+        </button>
+      </header>
+      <div class="space-segments">
+        <For each={["all", ...noteKinds] as const}>
+          {(value) => (
+            <button
+              type="button"
+              class="space-capitalize"
+              aria-pressed={filter() === value ? "true" : "false"}
+              onClick={() => setFilter(value)}
+            >
+              {value === "all" ? "All notes" : value}
+            </button>
           )}
         </For>
-        <form
-          class="collab-form"
-          onSubmit={operations.submit((data) =>
-            note({
-              workspaceId: props.workspaceId,
-              kind: kind(),
-              title: field(data, "title"),
-              body: field(data, "body"),
-              date: field(data, "date") || undefined,
-              url: field(data, "url") || undefined,
-              scheduleMeeting: kind() === "meeting" && data.has("schedule"),
-            }),
-          )}
+      </div>
+      <For
+        each={notes()}
+        keyed={(item) => item._id}
+        fallback={
+          <WorkspaceEmpty
+            icon="description"
+            title={
+              filter() === "all"
+                ? "No shared notes yet"
+                : "No notes in this category"
+            }
+            text={
+              filter() === "all"
+                ? "Add a note to share useful context with the workspace."
+                : undefined
+            }
+          />
+        }
+      >
+        {(item) => (
+          <button
+            type="button"
+            class="space-directory-row space-note-row"
+            onClick={() => panel.openItem(item()._id)}
+          >
+            <span class="space-tile-icon">
+              <Icon name="description" size={18} />
+            </span>
+            <span>
+              <strong>{item().title}</strong>
+              <Show when={item().description}>
+                <small>{item().description}</small>
+              </Show>
+            </span>
+            <Show when={noteKinds.find((value) => item().tags.includes(value))}>
+              {(value) => (
+                <span class="space-role space-capitalize">{value()}</span>
+              )}
+            </Show>
+            <Icon name="chevronRight" size={16} />
+          </button>
+        )}
+      </For>
+      <Show when={composing()}>
+        <WorkspaceDialog
+          title="New note"
+          pending={operations.pending()}
+          onClose={() => setComposing(false)}
         >
-          <label>
-            Title
-            <input name="title" required maxlength={240} />
-          </label>
-          <label>
-            Notes
-            <textarea name="body" maxlength={5000} />
-          </label>
-          <label>
-            Reference URL
-            <input name="url" type="url" maxlength={1000} />
-          </label>
-          <label>
-            Optional date
-            <input name="date" type="date" />
-          </label>
-          <Show when={kind() === "meeting"}>
+          <Feedback operations={operations} />
+          <form
+            class="space-form"
+            onSubmit={operations.submit(
+              async (data) => {
+                const id = await note({
+                  workspaceId: props.workspaceId,
+                  kind: kind(),
+                  title: field(data, "title"),
+                  body: field(data, "body"),
+                  date: field(data, "date") || undefined,
+                  url: field(data, "url") || undefined,
+                  scheduleMeeting: kind() === "meeting" && schedule(),
+                });
+                setFilter("all");
+                setComposing(false);
+                panel.openItem(id);
+              },
+              false,
+              "",
+            )}
+          >
             <label>
-              <input name="schedule" type="checkbox" /> Add a calendar Event for
-              this meeting
+              Title
+              <input
+                name="title"
+                required
+                autofocus
+                maxlength={240}
+                placeholder="Name this note"
+              />
             </label>
-          </Show>
-          <button disabled={operations.pending()}>Add {kind()} note</button>
-        </form>
-      </Card>
-      <ItemFiles workspaceId={props.workspaceId} members={props.team.members} />
-    </>
+            <label>
+              Notes
+              <textarea
+                name="body"
+                maxlength={5000}
+                rows={5}
+                placeholder="Write something the team should know…"
+              />
+            </label>
+            <label>
+              Category
+              <select
+                name="kind"
+                value={kind()}
+                onChange={(event) => {
+                  setKind(event.currentTarget.value as NoteKind);
+                  setSchedule(false);
+                }}
+              >
+                <For each={noteKinds}>
+                  {(value) => (
+                    <option value={value}>
+                      {value[0].toUpperCase() + value.slice(1)}
+                    </option>
+                  )}
+                </For>
+              </select>
+            </label>
+            <label class="space-check">
+              <Show when={kind() === "meeting"}>
+                <input
+                  type="checkbox"
+                  checked={schedule()}
+                  onChange={(event) => setSchedule(event.currentTarget.checked)}
+                />{" "}
+                Add this meeting to the calendar
+              </Show>
+            </label>
+            <label>
+              {schedule() ? "Meeting date" : "Date (optional)"}
+              <input name="date" type="date" required={schedule()} />
+            </label>
+            <label>
+              Reference link (optional)
+              <input
+                name="url"
+                type="url"
+                maxlength={1000}
+                placeholder="https://"
+              />
+            </label>
+            <footer>
+              <button
+                type="button"
+                disabled={operations.pending()}
+                onClick={() => setComposing(false)}
+              >
+                Cancel
+              </button>
+              <button class="primary-action" disabled={operations.pending()}>
+                Save note
+              </button>
+            </footer>
+          </form>
+        </WorkspaceDialog>
+      </Show>
+    </section>
   );
 }
 
 export function ItemFiles(props: {
   workspaceId: Id<"workspaces">;
   members?: Member[];
+  itemId?: Id<"items">;
 }) {
   const items = useItems();
   const panel = useItemPanelRoute();
   const client = useConvexClient();
-  const location = useLocation();
   const operations = useOperation();
-  const [selected, setSelected] = createSignal<Id<"items"> | undefined>(
-    untrack(() =>
-      typeof location.query.discussion === "string"
-        ? (location.query.discussion as Id<"items">)
-        : undefined,
-    ),
-  );
+  const [selected, setSelected] = createSignal<Id<"items">>();
   const [reply, setReply] = createSignal<Id<"workspaceComments">>();
-  createEffect(
-    () => location.query.discussion,
-    (id) => {
-      if (typeof id === "string") {
-        setSelected(id as Id<"items">);
-        setReply(undefined);
-      }
-    },
-  );
   const selectedItem = () =>
     items.activeItems.find(
       (item) =>
-        item._id === selected() && item.workspaceId === props.workspaceId,
+        item._id === (props.itemId ?? selected()) &&
+        item.workspaceId === props.workspaceId,
     );
   const rows = createQuery(
     api.team.comments,
@@ -169,49 +265,61 @@ export function ItemFiles(props: {
     }, "Attachment downloaded");
 
   return (
-    <Card
-      title={
-        props.members ? "Item discussions" : "Private Item files and notes"
-      }
-    >
-      <label>
-        Workspace Item{" "}
-        <select
-          value={selected() ?? ""}
-          onChange={(event) => {
-            setSelected(
-              (event.currentTarget.value as Id<"items">) || undefined,
-            );
-            setReply(undefined);
-          }}
-        >
-          <option value="">Choose an Item</option>
-          <For
-            each={items.activeItems.filter(
-              (item) =>
-                item.workspaceId === props.workspaceId &&
-                !item._id.startsWith("temp-"),
-            )}
-            keyed={(item) => item._id}
+    <section class="space-item-section space-discussion">
+      <Show when={props.members || !props.itemId}>
+        <header>
+          <h4>{props.members ? "Discussion" : "Notes and files"}</h4>
+        </header>
+      </Show>
+      <Show when={!props.itemId}>
+        <label>
+          Workspace Item{" "}
+          <select
+            value={selected() ?? ""}
+            onChange={(event) => {
+              setSelected(
+                (event.currentTarget.value as Id<"items">) || undefined,
+              );
+              setReply(undefined);
+            }}
           >
-            {(item) => <option value={item()._id}>{item().title}</option>}
-          </For>
-        </select>
-      </label>
+            <option value="">Choose an Item</option>
+            <For
+              each={items.activeItems.filter(
+                (item) =>
+                  item.workspaceId === props.workspaceId &&
+                  !item._id.startsWith("temp-"),
+              )}
+              keyed={(item) => item._id}
+            >
+              {(item) => <option value={item()._id}>{item().title}</option>}
+            </For>
+          </select>
+        </label>
+      </Show>
       <Feedback operations={operations} />
       <Show when={selectedItem()}>
         {(item) => (
           <>
-            <button type="button" onClick={() => panel.openItem(item()._id)}>
-              Open details
-            </button>
+            <Show when={!props.itemId}>
+              <button type="button" onClick={() => panel.openItem(item()._id)}>
+                Open details
+              </button>
+            </Show>
             <For
               each={rows() ?? []}
               keyed={(entry) => entry._id}
-              fallback={<p>No comments yet.</p>}
+              fallback={
+                <p class="collab-muted">
+                  {props.members
+                    ? "No comments yet. Start the conversation."
+                    : "No notes or files yet."}
+                </p>
+              }
             >
               {(entry) => (
-                <article class="collab-row">
+                <article class="space-comment">
+                  <MemberAvatar name={entry().name} size="small" />
                   <div>
                     <strong>{entry().name}</strong>{" "}
                     <small>
@@ -245,7 +353,13 @@ export function ItemFiles(props: {
                       </button>
                     </Show>
                   </div>
-                  <button type="button" onClick={() => setReply(entry()._id)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReply(entry()._id);
+                      document.getElementById(`comment-${item()._id}`)?.focus();
+                    }}
+                  >
                     Reply
                   </button>
                 </article>
@@ -262,81 +376,114 @@ export function ItemFiles(props: {
               </p>
             </Show>
             <form
-              class="collab-form"
-              onSubmit={operations.submit(async (data) => {
-                const selectedFile = data.get("attachment");
-                const file =
-                  selectedFile instanceof File && selectedFile.size > 0
-                    ? selectedFile
-                    : undefined;
-                if (file && file.size > 65536)
-                  throw new Error("Attach a file up to 64 KiB.");
-                const attachment = file
-                  ? {
-                      name: file.name,
-                      contentType: file.type,
-                      data: btoa(
-                        String.fromCharCode(
-                          ...new Uint8Array(await file.arrayBuffer()),
+              class="space-form space-comment-form"
+              onSubmit={operations.submit(
+                async (data) => {
+                  const selectedFile = data.get("attachment");
+                  const file =
+                    selectedFile instanceof File && selectedFile.size > 0
+                      ? selectedFile
+                      : undefined;
+                  if (file && file.size > 65536)
+                    throw new Error("Attach a file up to 64 KiB.");
+                  const attachment = file
+                    ? {
+                        name: file.name,
+                        contentType: file.type,
+                        data: btoa(
+                          String.fromCharCode(
+                            ...new Uint8Array(await file.arrayBuffer()),
+                          ),
                         ),
-                      ),
-                    }
-                  : undefined;
-                await comment({
-                  itemId: item()._id,
-                  body: field(data, "comment"),
-                  replyTo: reply(),
-                  url: field(data, "reference") || undefined,
-                  mentions: data
-                    .getAll("mentions")
-                    .map(String) as Id<"profiles">[],
-                  attachment,
-                });
-                setReply(undefined);
-              })}
+                      }
+                    : undefined;
+                  await comment({
+                    itemId: item()._id,
+                    body: field(data, "comment"),
+                    replyTo: reply(),
+                    url: field(data, "reference") || undefined,
+                    mentions: data
+                      .getAll("mentions")
+                      .map(String) as Id<"profiles">[],
+                    attachment,
+                  });
+                  setReply(undefined);
+                },
+                true,
+                "",
+              )}
             >
               <label>
-                Comment
-                <textarea name="comment" required maxlength={5000} />
+                {props.members ? "Write a comment" : "Write a note"}
+                <textarea
+                  id={`comment-${item()._id}`}
+                  name="comment"
+                  required
+                  maxlength={5000}
+                  rows={2}
+                  placeholder={
+                    props.members
+                      ? "Share an update or ask a question…"
+                      : "Add context to this item…"
+                  }
+                />
               </label>
-              <Show when={props.members?.length}>
-                <label>
-                  Mention members
-                  <select name="mentions" multiple>
+              <details class="space-comment-extra">
+                <summary>
+                  Attach a file, add a link
+                  {props.members ? ", or mention someone" : ""}
+                </summary>
+                <Show when={props.members?.length}>
+                  <fieldset class="space-assignee-picker">
+                    <legend>Mention people</legend>
                     <For
                       each={props.members ?? []}
                       keyed={(member) => member.profileId}
                     >
                       {(member) => (
-                        <option value={member().profileId}>
-                          {member().name}
-                        </option>
+                        <label>
+                          <input
+                            type="checkbox"
+                            name="mentions"
+                            value={member().profileId}
+                          />{" "}
+                          @{member().name}
+                        </label>
                       )}
                     </For>
-                  </select>
+                  </fieldset>
+                </Show>
+                <label>
+                  Reference URL
+                  <input name="reference" type="url" />
                 </label>
-              </Show>
-              <label>
-                Reference URL
-                <input name="reference" type="url" />
-              </label>
-              <label>
-                Attachment (64 KiB max)
-                <input name="attachment" type="file" />
-              </label>
-              <button disabled={operations.pending()}>Post comment</button>
+                <label>
+                  Attachment (64 KiB max)
+                  <input name="attachment" type="file" />
+                </label>
+              </details>
+              <footer>
+                <button class="primary-action" disabled={operations.pending()}>
+                  {props.members ? "Post comment" : "Save note"}
+                </button>
+              </footer>
             </form>
           </>
         )}
       </Show>
-    </Card>
+    </section>
   );
 }
 
-function FocusSessions(props: { workspaceId: Id<"workspaces">; team: Team }) {
+export function FocusSessions(props: {
+  workspaceId: Id<"workspaces">;
+  team: Team;
+}) {
   const items = useItems();
   const panel = useItemPanelRoute();
   const operations = useOperation();
+  const schedule = useOperation();
+  const [composing, setComposing] = createSignal(false);
   const now = useClock(1000);
   const sessions = createQuery(
     api.team.sessions,
@@ -357,12 +504,21 @@ function FocusSessions(props: { workspaceId: Id<"workspaces">; team: Team }) {
     );
   };
   return (
-    <Card title="Focus sessions">
+    <section class="space-surface space-sessions">
+      <header class="space-section-head">
+        <div>
+          <h3>Focus sessions</h3>
+          <p>Set aside time to work together.</p>
+        </div>
+        <button type="button" onClick={() => setComposing(true)}>
+          <Icon name="plus" size={16} /> Schedule session
+        </button>
+      </header>
       <Feedback operations={operations} />
       <For
         each={sessions() ?? []}
         keyed={(session) => session._id}
-        fallback={<p>No sessions scheduled.</p>}
+        fallback={<p class="space-inline-empty">No sessions scheduled.</p>}
       >
         {(session) => {
           const end = () =>
@@ -462,71 +618,111 @@ function FocusSessions(props: { workspaceId: Id<"workspaces">; team: Team }) {
           );
         }}
       </For>
-      <form
-        class="collab-form"
-        onSubmit={operations.submit((data) =>
-          create({
-            workspaceId: props.workspaceId,
-            title: field(data, "title"),
-            minutes: Number(field(data, "minutes")),
-            startsAt: field(data, "starts")
-              ? new Date(field(data, "starts")).getTime()
-              : Date.now(),
-            itemId: (field(data, "item") as Id<"items">) || undefined,
-            invited: data.getAll("invite").map(String) as Id<"profiles">[],
-          }),
-        )}
-      >
-        <label>
-          Session title
-          <input name="title" required maxlength={80} />
-        </label>
-        <label>
-          Start (your time zone)
-          <input name="starts" type="datetime-local" />
-        </label>
-        <label>
-          Minutes
-          <input
-            name="minutes"
-            type="number"
-            value={25}
-            min={1}
-            max={240}
-            required
-          />
-        </label>
-        <label>
-          Linked Item
-          <select name="item">
-            <option value="">None</option>
-            <For
-              each={items.activeItems.filter(
-                (item) => item.workspaceId === props.workspaceId,
-              )}
-              keyed={(item) => item._id}
-            >
-              {(item) => <option value={item()._id}>{item().title}</option>}
-            </For>
-          </select>
-        </label>
-        <label>
-          Invite members
-          <select name="invite" multiple>
-            <For
-              each={props.team.members.filter(
-                (member) => member.profileId !== props.team.me,
-              )}
-              keyed={(member) => member.profileId}
-            >
-              {(member) => (
-                <option value={member().profileId}>{member().name}</option>
-              )}
-            </For>
-          </select>
-        </label>
-        <button disabled={operations.pending()}>Schedule session</button>
-      </form>
-    </Card>
+      <Show when={composing()}>
+        <WorkspaceDialog
+          title="Schedule a focus session"
+          onClose={() => setComposing(false)}
+          pending={schedule.pending()}
+        >
+          <Feedback operations={schedule} />
+          <form
+            class="space-form"
+            onSubmit={schedule.submit(
+              async (data) => {
+                await create({
+                  workspaceId: props.workspaceId,
+                  title: field(data, "title"),
+                  minutes: Number(field(data, "minutes")),
+                  startsAt: field(data, "starts")
+                    ? new Date(field(data, "starts")).getTime()
+                    : Date.now(),
+                  itemId: (field(data, "item") as Id<"items">) || undefined,
+                  invited: data
+                    .getAll("invite")
+                    .map(String) as Id<"profiles">[],
+                });
+                setComposing(false);
+              },
+              false,
+              "",
+            )}
+          >
+            <label>
+              Session title
+              <input
+                name="title"
+                required
+                autofocus
+                maxlength={80}
+                placeholder="What will you work on?"
+              />
+            </label>
+            <label>
+              Start (your time zone, leave blank to start now)
+              <input name="starts" type="datetime-local" />
+            </label>
+            <label>
+              Minutes
+              <input
+                name="minutes"
+                type="number"
+                value={25}
+                min={1}
+                max={240}
+                required
+              />
+            </label>
+            <label>
+              Linked Item
+              <select name="item">
+                <option value="">None</option>
+                <For
+                  each={items.activeItems.filter(
+                    (item) => item.workspaceId === props.workspaceId,
+                  )}
+                  keyed={(item) => item._id}
+                >
+                  {(item) => <option value={item()._id}>{item().title}</option>}
+                </For>
+              </select>
+            </label>
+            <Show when={props.team.members.length > 1}>
+              <fieldset class="space-assignee-picker">
+                <legend>Invite people</legend>
+                <For
+                  each={props.team.members.filter(
+                    (member) => member.profileId !== props.team.me,
+                  )}
+                  keyed={(member) => member.profileId}
+                >
+                  {(member) => (
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="invite"
+                        value={member().profileId}
+                      />{" "}
+                      @{member().name}
+                    </label>
+                  )}
+                </For>
+              </fieldset>
+            </Show>
+            <footer>
+              <button
+                type="button"
+                disabled={schedule.pending()}
+                onClick={() => setComposing(false)}
+              >
+                Cancel
+              </button>
+              <button class="primary-action" disabled={schedule.pending()}>
+                Schedule session
+              </button>
+            </footer>
+          </form>
+        </WorkspaceDialog>
+      </Show>
+    </section>
   );
 }

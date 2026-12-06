@@ -4,9 +4,11 @@ One account supports private Personal Workspaces and multiple shared Workspaces 
 
 ## Use collaboration
 
-Open **Collaboration** from the app sidebar. A permanent account can create a shared Workspace or accept an invitation. An owner or manager can invite another account by username, assign Tasks, and manage recurrence and automation rules. The shared dashboard has tabs for Tasks, Calendar, Sharing, Goals & routines, and Team. The existing Workspace switcher also lists joined Workspaces. For a private Workspace, Collaboration opens its goals, habits, recurrence, automation, and reminders.
+Open **Workspaces** from the sidebar. The workspace directory shows shared spaces, invitations, and personal tools. Creating a shared workspace or accepting an invitation opens its task list. Owners and managers invite people by username from **People**, where members can also set their availability and calendar colour.
 
-**Task completion** tracks each assignee separately. An Item's inspector links directly to its shared assignments and discussion. **Sharing** lets members preview individual Tasks, an Area, or a tag before copying, linking, or moving Tasks. Personal progress totals and recent completion history have separate consent controls. **Team** includes availability, focus sessions, discussions, and shared notes. Meeting notes can create a calendar Event with linked notes. Private Item files and shared discussion attachments support files up to 64 KiB.
+Create a task with a due date and assignees in one step. Open it to see assignments, mark your part complete, change the schedule, or discuss it with the team. The task is complete when everyone assigned to it finishes. **Calendar** shows dated work and focus sessions. **Notes** holds shared notes and can create a calendar event tied to a meeting note. Private notes and shared discussions support attachments up to 64 KiB.
+
+Under **More**, **Personal sharing** previews the selected tasks and fields before copying, linking, or moving them. Task totals and completion history have separate visibility controls. **Goals and routines** contains goals, habits, recurrence, automations, and reminders.
 
 AI suggestions appear when a deployment operator configures `LIFE_OS_AI_URL` with an HTTPS [Chat Completions endpoint](https://developers.openai.com/api/reference/resources/chat), `LIFE_OS_AI_MODEL`, and `LIFE_OS_AI_KEY`. A member confirms one shared Task title and any context they enter. Suggestions are drafts displayed to the requester.
 

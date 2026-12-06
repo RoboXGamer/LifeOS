@@ -52,7 +52,10 @@ interface ItemModel {
   inboxItems: Accessor<ItemView[]>;
   itemById: (itemId: string | undefined) => ItemView | undefined;
   childrenOf: (itemId: Id<"items">) => ItemView[];
-  quickCapture: (title: string) => Promise<boolean>;
+  quickCapture: (
+    title: string,
+    workspaceId: Id<"workspaces">,
+  ) => Promise<boolean>;
   createItem: (input: ItemInput) => Promise<boolean>;
   updateItem: (itemId: Id<"items">, input: ItemInput) => Promise<boolean>;
   setTaskDone: (itemId: Id<"items">, done: boolean) => Promise<boolean>;
@@ -152,28 +155,41 @@ export function ItemProvider(props: ParentProps) {
 
   const recordFailure = (reason: unknown) => setError(toError(reason).message);
 
-  const quickCapture = action(function* (title: string) {
-    const workspaceId = activeWorkspaceId();
+  const quickCapture = action(function* (
+    title: string,
+    workspaceId: Id<"workspaces">,
+  ) {
     const cleanTitle = title.trim();
-    if (!workspaceId || !cleanTitle) return false;
+    if (
+      !cleanTitle ||
+      !workspaces.state.workspaces.some(
+        (workspace) =>
+          workspace.id === workspaceId &&
+          !workspace.shared &&
+          workspace.role === "owner",
+      )
+    )
+      return false;
     setError(null);
-    setActiveItems((draft) => {
-      draft.unshift(
-        optimisticItem(workspaceId, {
-          title: cleanTitle,
-          areaId: null,
-          type: null,
-          status: null,
-          priority: null,
-          dueDate: null,
-          amount: null,
-          financialState: null,
-          description: null,
-          parentId: null,
-          tags: [],
-        }),
-      );
-    });
+    if (workspaceId === activeWorkspaceId()) {
+      setActiveItems((draft) => {
+        draft.unshift(
+          optimisticItem(workspaceId, {
+            title: cleanTitle,
+            areaId: null,
+            type: null,
+            status: null,
+            priority: null,
+            dueDate: null,
+            amount: null,
+            financialState: null,
+            description: null,
+            parentId: null,
+            tags: [],
+          }),
+        );
+      });
+    }
     try {
       yield quickCaptureMutation({ workspaceId, title: cleanTitle });
       return true;
@@ -351,7 +367,10 @@ export function ItemProvider(props: ParentProps) {
     clearError: () => setError(null),
     inboxItems: () =>
       activeItems.filter(
-        (item) => item.areaId === null && item.parentId === null,
+        (item) =>
+          item.workspaceId === activeWorkspaceId() &&
+          item.areaId === null &&
+          item.parentId === null,
       ),
     itemById: (itemId) =>
       itemId

@@ -21,6 +21,7 @@ export function useItemPanelRoute() {
       q: search().q,
       task: search().task,
       discussion: search().discussion,
+      section: search().section,
     };
     navigate(`${location.pathname}${toQueryString(merged)}`, {
       replace,
@@ -34,12 +35,14 @@ export function useItemPanelRoute() {
     area?: string;
     parent?: string;
     date?: string;
+    type?: "Event";
   }) =>
     update({
       mode: "create",
       area: options?.area,
       parent: options?.parent,
       date: options?.date,
+      type: options?.type,
     });
   const close = () => update({});
 

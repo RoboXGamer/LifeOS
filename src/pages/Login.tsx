@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { useNavigate } from "@solidjs/router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import { authClient } from "../auth/client";
 import { useAuthState } from "../auth/context";
@@ -8,6 +8,8 @@ import "./Login.css";
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const fromWorkspaces = () => location.query.from === "workspaces";
   const auth = useAuthState();
   const profile = createQuery(api.profiles.current, {}, {});
   const [mode, setMode] = createSignal<"signup" | "signin">("signup");
@@ -56,7 +58,12 @@ export default function Login() {
         }
       }
       await auth.refreshSession();
-      void navigate("/app/areas", { replace: true });
+      void navigate(
+        fromWorkspaces()
+          ? "/app/collaboration?section=workspaces"
+          : "/app/areas",
+        { replace: true },
+      );
     } catch (reason) {
       setError(toError(reason).message);
     } finally {
@@ -75,7 +82,15 @@ export default function Login() {
             <p>
               Your Life OS belongs to @{profile()?.username ?? "your account"}.
             </p>
-            <a href="/app/areas">Return to Areas</a>
+            <a
+              href={
+                fromWorkspaces()
+                  ? "/app/collaboration?section=workspaces"
+                  : "/app/areas"
+              }
+            >
+              {fromWorkspaces() ? "Return to workspaces" : "Return to Areas"}
+            </a>
           </div>
         }
       >

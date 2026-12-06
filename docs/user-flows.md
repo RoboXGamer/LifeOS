@@ -35,6 +35,6 @@ Open `/app` to start with an anonymous account and a default Workspace. Use a de
 
 ## Switch Workspaces and keep an account
 
-1. Open the sidebar avatar menu to create, rename, or switch Workspaces. Areas, Inbox, Tags, and Search follow the selected Workspace.
+1. Open the sidebar avatar menu to create, rename, or switch Workspaces. Areas, Tags, and Search follow the selected Workspace. From a shared Workspace, Inbox shows a private Workspace and saves captures there. Open a captured Item to view it in its personal Workspace.
 2. From the avatar menu, open the account screen. Create a permanent account with a username, email, and password, or sign in using your username or email.
 3. After creating a permanent account, confirm your captured Items and Workspaces carry over. The [launch plan](../PLAN.md#accounts-and-public-entry) tracks account conversion verification and the remaining existing-account import-or-discard flow.

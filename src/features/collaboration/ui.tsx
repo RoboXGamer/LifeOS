@@ -1,7 +1,14 @@
-import { createSignal, onSettled, Show, type ParentProps } from "solid-js";
+import {
+  createSignal,
+  createUniqueId,
+  onSettled,
+  Show,
+  type ParentProps,
+} from "solid-js";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import { toError } from "../../convex";
+import { Icon, type IconName } from "../../Icon";
 
 export type Team = NonNullable<
   FunctionReturnType<typeof api.collaboration.overview>
@@ -29,11 +36,15 @@ export function useOperation() {
     }
   };
   const submit =
-    (operation: (data: FormData) => Promise<unknown>, reset = true) =>
+    (
+      operation: (data: FormData) => Promise<unknown>,
+      reset = true,
+      message?: string,
+    ) =>
     async (event: SubmitEvent) => {
       event.preventDefault();
       const form = event.currentTarget as HTMLFormElement;
-      if ((await run(() => operation(new FormData(form)))) && reset)
+      if ((await run(() => operation(new FormData(form)), message)) && reset)
         form.reset();
     };
   return { pending, error, notice, run, submit };
@@ -64,6 +75,87 @@ export function Card(props: ParentProps<{ title: string }>) {
       <h3>{props.title}</h3>
       {props.children}
     </section>
+  );
+}
+
+export function WorkspaceDialog(
+  props: ParentProps<{
+    title: string;
+    onClose: () => void;
+    pending?: boolean;
+  }>,
+) {
+  const title = createUniqueId();
+  let dialog!: HTMLDialogElement;
+  onSettled(() => {
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
+    };
+  });
+  return (
+    <dialog
+      ref={dialog}
+      class="workspace-dialog"
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!props.pending) props.onClose();
+      }}
+    >
+      <header>
+        <h3 id={title}>{props.title}</h3>
+        <button
+          type="button"
+          aria-label="Close"
+          disabled={props.pending}
+          onClick={props.onClose}
+        >
+          <Icon name="close" size={19} />
+        </button>
+      </header>
+      {props.children}
+    </dialog>
+  );
+}
+
+export function WorkspaceEmpty(
+  props: ParentProps<{
+    icon: IconName;
+    title: string;
+    text?: string;
+  }>,
+) {
+  return (
+    <div class="space-empty">
+      <span class="space-empty-icon">
+        <Icon name={props.icon} size={23} />
+      </span>
+      <h3>{props.title}</h3>
+      <Show when={props.text}>
+        <p>{props.text}</p>
+      </Show>
+      {props.children}
+    </div>
+  );
+}
+
+export function MemberAvatar(props: {
+  name: string;
+  color?: string;
+  size?: "small";
+}) {
+  return (
+    <span
+      class={["space-avatar", props.size]}
+      style={{ "--member-color": props.color }}
+      aria-hidden="true"
+    >
+      {props.name.slice(0, 2).toUpperCase()}
+    </span>
   );
 }
 

@@ -1,7 +1,10 @@
-import { For, Show, createSignal, onSettled } from "solid-js";
+import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
+import { useNavigate } from "@solidjs/router";
+import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
-import { createConnectionState } from "../../convex";
-import { useItems } from "./context";
+import { createConnectionState, createQuery } from "../../convex";
+import { useWorkspaces } from "../workspaces/context";
+import { useItems, type ItemView } from "./context";
 import { useItemPanelRoute } from "./routing";
 import { itemIcon } from "./types";
 import { trapTabKey } from "./focus";
@@ -13,15 +16,105 @@ export function InboxPanel(props: {
   onClose: (returnFocus?: boolean) => void;
 }) {
   const items = useItems();
+  const workspaces = useWorkspaces();
+  const navigate = useNavigate();
   const panel = useItemPanelRoute();
   const connection = createConnectionState();
   const [title, setTitle] = createSignal("");
+  const [opening, setOpening] = createSignal(false);
+  const [openError, setOpenError] = createSignal("");
   const [dragging, setDragging] = createSignal(false);
+  const preferenceKey = "life-os-personal-inbox-workspace";
+  const [personalId, setPersonalId] = createSignal(
+    sessionStorage.getItem(preferenceKey),
+  );
+  const active = workspaces.activeWorkspace;
+  const personal = () =>
+    workspaces.state.workspaces.filter(
+      (workspace) =>
+        !workspace.shared &&
+        workspace.role === "owner" &&
+        !workspace.id.startsWith("temp-"),
+    );
+  const destination = () => {
+    const choices = personal();
+    return (
+      choices.find((workspace) => workspace.id === active()?.id) ??
+      choices.find((workspace) => workspace.id === personalId()) ??
+      choices.reduce<(typeof choices)[number] | undefined>(
+        (oldest, workspace) =>
+          !oldest || workspace.createdAt < oldest.createdAt
+            ? workspace
+            : oldest,
+        undefined,
+      )
+    );
+  };
+  const inPersonalWorkspace = () =>
+    !!destination() && active()?.id === destination()?.id;
+  const personalItems = createQuery(
+    api.items.list,
+    () => {
+      const workspaceId = destination()?.id;
+      return props.open && workspaceId && !inPersonalWorkspace()
+        ? { workspaceId }
+        : "skip";
+    },
+    { initialValue: [] },
+  );
+  const inboxItems = () =>
+    inPersonalWorkspace()
+      ? items.inboxItems()
+      : (personalItems() ?? []).filter(
+          (item) =>
+            item.workspaceId === destination()?.id &&
+            item.areaId === null &&
+            item.parentId === null,
+        );
+
+  const rememberPersonal = (workspaceId: string) => {
+    setPersonalId(workspaceId);
+    sessionStorage.setItem(preferenceKey, workspaceId);
+  };
+
+  createEffect(
+    () => (active()?.shared === false ? active()?.id : undefined),
+    (workspaceId) => {
+      if (workspaceId && !workspaceId.startsWith("temp-"))
+        rememberPersonal(workspaceId);
+    },
+  );
+
+  const openItem = async (item: ItemView) => {
+    if (opening() || item._id.startsWith("temp-")) return;
+    setOpenError("");
+    if (inPersonalWorkspace()) {
+      if (!props.docked) props.onClose(false);
+      panel.openItem(item._id);
+      return;
+    }
+    setOpening(true);
+    try {
+      if (await workspaces.selectWorkspace(item.workspaceId)) {
+        if (!props.docked) props.onClose(false);
+        navigate(`/app/areas?mode=view&item=${encodeURIComponent(item._id)}`);
+      } else {
+        setOpenError(workspaces.error() ?? "Couldn’t open this workspace.");
+      }
+    } finally {
+      setOpening(false);
+    }
+  };
   let captureInput!: HTMLInputElement;
 
   onSettled(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && props.open) props.onClose();
+      if (
+        event.key === "Escape" &&
+        props.open &&
+        !document.querySelector("dialog[open]")
+      )
+        props.onClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -30,10 +123,11 @@ export function InboxPanel(props: {
   const capture = async (event: SubmitEvent) => {
     event.preventDefault();
     const cleanTitle = title().trim();
-    if (!cleanTitle) return;
+    const workspaceId = destination()?.id;
+    if (!cleanTitle || !workspaceId) return;
     setTitle("");
-    const saved = await items.quickCapture(cleanTitle);
-    if (!saved) setTitle(cleanTitle);
+    const saved = await items.quickCapture(cleanTitle, workspaceId);
+    if (!saved && !title()) setTitle(cleanTitle);
     queueMicrotask(() => captureInput?.focus());
   };
 
@@ -77,6 +171,34 @@ export function InboxPanel(props: {
         </header>
 
         <form class="inbox-capture" onSubmit={capture}>
+          <Show when={active()?.shared && destination()}>
+            {(workspace) => (
+              <Show
+                when={personal().length > 1}
+                fallback={
+                  <p class="inbox-destination">
+                    Private Inbox · {workspace().name}
+                  </p>
+                }
+              >
+                <label class="inbox-destination">
+                  Private Inbox
+                  <select
+                    value={workspace().id}
+                    onChange={(event) =>
+                      rememberPersonal(event.currentTarget.value)
+                    }
+                  >
+                    <For each={personal()} keyed={(entry) => entry.id}>
+                      {(entry) => (
+                        <option value={entry().id}>{entry().name}</option>
+                      )}
+                    </For>
+                  </select>
+                </label>
+              </Show>
+            )}
+          </Show>
           <label for="quick-capture">Capture without organizing</label>
           <div>
             <input
@@ -87,7 +209,11 @@ export function InboxPanel(props: {
               placeholder="What is on your mind?"
               onInput={(event) => setTitle(event.currentTarget.value)}
             />
-            <button type="submit" aria-label="Add to Inbox">
+            <button
+              type="submit"
+              aria-label="Add to Inbox"
+              disabled={!destination()}
+            >
               <Icon name="plus" size={18} />
             </button>
           </div>
@@ -107,11 +233,17 @@ export function InboxPanel(props: {
           </p>
         </Show>
 
-        <Show when={items.error()}>
+        <Show when={openError() || items.error()}>
           {(message) => (
             <p class="inbox-error" role="alert">
               {message()}
-              <button type="button" onClick={items.clearError}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenError("");
+                  items.clearError();
+                }}
+              >
                 Dismiss
               </button>
             </p>
@@ -120,11 +252,11 @@ export function InboxPanel(props: {
 
         <div class="inbox-list-heading">
           <span>Unsorted</span>
-          <strong>{items.inboxItems().length}</strong>
+          <strong>{inboxItems().length}</strong>
         </div>
         <div class="inbox-list">
           <For
-            each={items.inboxItems()}
+            each={inboxItems()}
             fallback={
               <div class="inbox-empty">
                 <span>
@@ -140,8 +272,22 @@ export function InboxPanel(props: {
               <button
                 type="button"
                 class="inbox-item"
-                draggable="true"
+                disabled={opening() || item()._id.startsWith("temp-")}
+                draggable={
+                  inPersonalWorkspace() && !item()._id.startsWith("temp-")
+                    ? "true"
+                    : "false"
+                }
+                title={
+                  inPersonalWorkspace()
+                    ? undefined
+                    : `Open in ${destination()?.name ?? "personal workspace"}`
+                }
                 onDragStart={(event) => {
+                  if (!inPersonalWorkspace()) {
+                    event.preventDefault();
+                    return;
+                  }
                   setDragging(true);
                   event.dataTransfer?.setData(
                     "application/x-lifeos-item",
@@ -151,9 +297,7 @@ export function InboxPanel(props: {
                     event.dataTransfer.effectAllowed = "move";
                 }}
                 onDragEnd={() => setDragging(false)}
-                onClick={() => {
-                  panel.openItem(item()._id);
-                }}
+                onClick={() => void openItem(item())}
               >
                 <span>
                   <Icon name={itemIcon(item().type)} size={17} />
@@ -172,9 +316,7 @@ export function InboxPanel(props: {
           </For>
         </div>
 
-        <Show
-          when={items.profile()?.isAnonymous && items.inboxItems().length >= 3}
-        >
+        <Show when={items.profile()?.isAnonymous && inboxItems().length >= 3}>
           <div class="inbox-account-prompt">
             <span>
               <Icon name="sparkle" size={17} />

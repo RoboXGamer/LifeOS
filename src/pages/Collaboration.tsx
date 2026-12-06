@@ -1,22 +1,35 @@
-import { createSignal, For, Show, Loading, Errored } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  Errored,
+  For,
+  Loading,
+  Show,
+} from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import { createMutation, createQuery, toError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
 import { useItems } from "../features/items/context";
 import {
-  Card,
   Feedback,
   field,
   useOperation,
+  WorkspaceDialog,
+  WorkspaceEmpty,
 } from "../features/collaboration/ui";
 import { SharedWorkspace } from "../features/collaboration/SharedWorkspace";
 import { Productivity } from "../features/collaboration/Productivity";
 import { Icon } from "../Icon";
-import "./Collaboration.css";
+
+const route = "/app/collaboration";
 
 export default function Collaboration() {
   const workspaces = useWorkspaces();
   const items = useItems();
+  const location = useLocation();
+  const navigate = useNavigate();
   const invitations = createQuery(
     api.collaboration.invitations,
     {},
@@ -26,112 +39,38 @@ export default function Collaboration() {
   const create = createMutation(api.workspaces.create);
   const select = createMutation(api.workspaces.select);
   const operations = useOperation();
+  const creatingWorkspace = useOperation();
   const [creating, setCreating] = createSignal(false);
+  const active = workspaces.activeWorkspace;
+  const sharedSpaces = () =>
+    workspaces.state.workspaces.filter((space) => space.shared);
+  const personalSpaces = () =>
+    workspaces.state.workspaces.filter((space) => !space.shared);
+  const signedIn = () => !!items.profile() && !items.profile()?.isAnonymous;
+  const tools = () => location.query.section === "personal";
+  const showWorkspace = () =>
+    active()?.shared && location.query.section !== "workspaces";
+  const open = (id: Id<"workspaces">, section: "tasks" | "personal") =>
+    operations.run(async () => {
+      if (active()?.id !== id) await select({ workspaceId: id });
+      navigate(`${route}?section=${section}`);
+    }, "");
+
+  // Preserve the existing links into assignments and discussions.
+  createEffect(
+    () => location.query.discussion ?? location.query.task,
+    (item) => {
+      if (typeof item === "string") {
+        navigate(
+          `${route}?section=tasks&mode=view&item=${encodeURIComponent(item)}`,
+          { replace: true },
+        );
+      }
+    },
+  );
 
   return (
     <section class="collaboration-page">
-      <header class="collab-header">
-        <div>
-          <span class="collab-eyebrow">YOUR WORKSPACE</span>
-          <h2>Collaboration</h2>
-          <p>
-            Bring your work and people together.{" "}
-            <span class="collab-current-workspace">
-              {workspaces.activeWorkspace()?.name}
-            </span>
-          </p>
-        </div>
-        <Show when={items.profile() && !items.profile()?.isAnonymous}>
-          <button
-            type="button"
-            class="primary-action"
-            onClick={() => setCreating((value) => !value)}
-          >
-            <Icon name="plus" size={17} /> New shared workspace
-          </button>
-        </Show>
-      </header>
-      <Feedback operations={operations} />
-      <Show when={items.profile() && !items.profile()?.isAnonymous}>
-        <Show when={creating()}>
-          <Card title="Create a shared Workspace">
-            <form
-              class="collab-form"
-              onSubmit={operations.submit(async (data) => {
-                const workspaceId = await create({
-                  name: field(data, "name"),
-                  shared: true,
-                  timezone: field(data, "timezone"),
-                });
-                await select({ workspaceId });
-                setCreating(false);
-              })}
-            >
-              <label>
-                Name
-                <input name="name" required maxlength={80} />
-              </label>
-              <label>
-                Time zone
-                <input
-                  name="timezone"
-                  value={Intl.DateTimeFormat().resolvedOptions().timeZone}
-                  required
-                />
-              </label>
-              <button class="primary-action" disabled={operations.pending()}>
-                Create Workspace
-              </button>
-            </form>
-          </Card>
-        </Show>
-        <Show when={(invitations()?.length ?? 0) > 0}>
-          <Card title="Workspace invitations">
-            <For each={invitations() ?? []} keyed={(value) => value.id}>
-              {(invite) => (
-                <div class="collab-row">
-                  <span>
-                    <strong>{invite().name}</strong>{" "}
-                    <small>
-                      {invite().role} · expires{" "}
-                      {new Date(invite().expiresAt).toLocaleDateString()}
-                    </small>
-                  </span>
-                  <div class="collab-actions">
-                    <button
-                      type="button"
-                      disabled={
-                        operations.pending() || invite().expiresAt <= Date.now()
-                      }
-                      onClick={() =>
-                        void operations.run(
-                          () => answer({ inviteId: invite().id, accept: true }),
-                          "Joined Workspace",
-                        )
-                      }
-                    >
-                      Join
-                    </button>
-                    <button
-                      type="button"
-                      disabled={operations.pending()}
-                      onClick={() =>
-                        void operations.run(
-                          () =>
-                            answer({ inviteId: invite().id, accept: false }),
-                          "Invitation dismissed",
-                        )
-                      }
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                </div>
-              )}
-            </For>
-          </Card>
-        </Show>
-      </Show>
       <Errored
         fallback={(error) => (
           <p class="collab-error" role="alert">
@@ -139,84 +78,254 @@ export default function Collaboration() {
           </p>
         )}
       >
-        <Loading fallback={<p role="status">Loading Workspace…</p>}>
-          <Show when={workspaces.activeWorkspace()?.id} keyed>
-            {(workspaceId) => (
-              <Show
-                when={workspaces.activeWorkspace()?.shared}
-                fallback={
-                  <>
-                    <div class="collab-welcome">
-                      <div class="collab-welcome-copy">
-                        <div class="collab-welcome-icon">
-                          <Icon name="users" size={22} />
-                        </div>
-                        <span class="collab-eyebrow">BETTER TOGETHER</span>
-                        <h3>Make room for shared work.</h3>
-                        <p>
-                          Bring people into a shared workspace for tasks, plans,
-                          and progress. Your personal workspace stays yours.
-                        </p>
-                        <Show
-                          when={
-                            items.profile() && !items.profile()?.isAnonymous
-                          }
+        <Loading fallback={<p role="status">Loading workspaces…</p>}>
+          <Show
+            when={showWorkspace() && active()?.id}
+            keyed
+            fallback={
+              <>
+                <header class="space-directory-header">
+                  <div>
+                    <Show when={tools()}>
+                      <a
+                        class="space-back"
+                        href={`${route}?section=workspaces`}
+                      >
+                        All workspaces
+                      </a>
+                    </Show>
+                    <h2>{tools() ? "Personal tools" : "Workspaces"}</h2>
+                    <p>
+                      {tools()
+                        ? active()?.name
+                        : "Manage your own work or pick a space to work with others."}
+                    </p>
+                  </div>
+                  <Show when={signedIn() && !tools()}>
+                    <button
+                      type="button"
+                      class="primary-action"
+                      onClick={() => setCreating(true)}
+                    >
+                      <Icon name="plus" size={17} /> New shared workspace
+                    </button>
+                  </Show>
+                </header>
+                <Feedback operations={operations} />
+                <Show
+                  when={tools() && !active()?.shared && active()?.id}
+                  keyed
+                  fallback={
+                    <div class="space-directory">
+                      <Show when={(invitations()?.length ?? 0) > 0}>
+                        <section class="space-surface">
+                          <header class="space-section-head">
+                            <h3>Invitations</h3>
+                          </header>
+                          <For
+                            each={invitations() ?? []}
+                            keyed={(invite) => invite.id}
+                          >
+                            {(invite) => (
+                              <div class="space-directory-row">
+                                <span class="space-tile-icon">
+                                  <Icon name="users" size={19} />
+                                </span>
+                                <span>
+                                  <strong>{invite().name}</strong>
+                                  <small>
+                                    Invited as {invite().role} · expires{" "}
+                                    {new Date(
+                                      invite().expiresAt,
+                                    ).toLocaleDateString()}
+                                  </small>
+                                </span>
+                                <div class="collab-actions">
+                                  <button
+                                    type="button"
+                                    disabled={operations.pending()}
+                                    onClick={() =>
+                                      void operations.run(
+                                        () =>
+                                          answer({
+                                            inviteId: invite().id,
+                                            accept: false,
+                                          }),
+                                        "Invitation declined",
+                                      )
+                                    }
+                                  >
+                                    Decline
+                                  </button>
+                                  <button
+                                    class="primary-action"
+                                    type="button"
+                                    disabled={
+                                      operations.pending() ||
+                                      invite().expiresAt <= Date.now()
+                                    }
+                                    onClick={() =>
+                                      void operations.run(async () => {
+                                        await answer({
+                                          inviteId: invite().id,
+                                          accept: true,
+                                        });
+                                        navigate(`${route}?section=tasks`);
+                                      }, "")
+                                    }
+                                  >
+                                    Join workspace
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </For>
+                        </section>
+                      </Show>
+                      <section class="space-surface">
+                        <header class="space-section-head">
+                          <h3>Shared workspaces</h3>
+                        </header>
+                        <For
+                          each={sharedSpaces()}
+                          keyed={(space) => space.id}
                           fallback={
-                            <a class="collab-cta" href="/app/login">
-                              Sign in to get started{" "}
-                              <Icon name="chevronRight" size={16} />
-                            </a>
+                            <WorkspaceEmpty
+                              icon="users"
+                              title="No shared workspaces yet"
+                              text="Create a space for a project or join one from an invitation."
+                            >
+                              <Show when={!signedIn()}>
+                                <a
+                                  class="primary-action"
+                                  href="/app/login?from=workspaces"
+                                >
+                                  Set up your account{" "}
+                                  <Icon name="chevronRight" size={16} />
+                                </a>
+                              </Show>
+                            </WorkspaceEmpty>
                           }
                         >
-                          <button
-                            type="button"
-                            class="collab-cta"
-                            onClick={() => setCreating(true)}
-                          >
-                            Create a shared workspace{" "}
-                            <Icon name="chevronRight" size={16} />
-                          </button>
-                        </Show>
-                      </div>
-                      <div
-                        class="collab-welcome-aside"
-                        aria-label="Workspace types"
-                      >
-                        <div class="collab-space-row">
-                          <span class="collab-space-icon">
-                            <Icon name="user" size={17} />
-                          </span>
-                          <span>
-                            <strong>
-                              {workspaces.activeWorkspace()?.name ??
-                                "Personal workspace"}
-                            </strong>
-                            <small>Personal workspace</small>
-                          </span>
-                          <span class="collab-space-badge">PRIVATE</span>
-                        </div>
-                        <div class="collab-space-row">
-                          <span class="collab-space-icon collab-space-icon-shared">
-                            <Icon name="users" size={17} />
-                          </span>
-                          <span>
-                            <strong>Shared workspaces</strong>
-                            <small>Made for working together</small>
-                          </span>
-                        </div>
-                      </div>
+                          {(space) => (
+                            <button
+                              type="button"
+                              class="space-directory-row"
+                              disabled={operations.pending()}
+                              onClick={() => void open(space().id, "tasks")}
+                            >
+                              <span class="space-tile-icon">
+                                <Icon name="users" size={19} />
+                              </span>
+                              <span>
+                                <strong>{space().name}</strong>
+                                <small class="space-capitalize">
+                                  {space().role}
+                                </small>
+                              </span>
+                              <Icon name="chevronRight" size={17} />
+                            </button>
+                          )}
+                        </For>
+                      </section>
+                      <section class="space-surface">
+                        <header class="space-section-head">
+                          <h3>Personal workspaces</h3>
+                        </header>
+                        <For
+                          each={personalSpaces()}
+                          keyed={(space) => space.id}
+                        >
+                          {(space) => (
+                            <button
+                              type="button"
+                              class="space-directory-row"
+                              disabled={operations.pending()}
+                              onClick={() => void open(space().id, "personal")}
+                            >
+                              <span class="space-tile-icon personal">
+                                <Icon name="user" size={19} />
+                              </span>
+                              <span>
+                                <strong>{space().name}</strong>
+                                <small>
+                                  Private · goals, routines, and files
+                                </small>
+                              </span>
+                              <Icon name="chevronRight" size={17} />
+                            </button>
+                          )}
+                        </For>
+                      </section>
                     </div>
+                  }
+                >
+                  {(workspaceId) => (
                     <Productivity
                       workspaceId={workspaceId}
-                      canManage={true}
+                      canManage
                       includeFiles
                     />
-                  </>
-                }
-              >
-                <SharedWorkspace workspaceId={workspaceId} />
-              </Show>
+                  )}
+                </Show>
+              </>
+            }
+          >
+            {(workspaceId) => (
+              <SharedWorkspace
+                workspaceId={workspaceId}
+                invitationCount={invitations()?.length ?? 0}
+                onCreateWorkspace={() => setCreating(true)}
+              />
             )}
+          </Show>
+          <Show when={creating() && signedIn()}>
+            <WorkspaceDialog
+              title="Create a shared workspace"
+              onClose={() => setCreating(false)}
+              pending={creatingWorkspace.pending()}
+            >
+              <p>Give it a name. You can invite people once it’s open.</p>
+              <Feedback operations={creatingWorkspace} />
+              <form
+                class="space-form"
+                onSubmit={creatingWorkspace.submit(async (data) => {
+                  await create({
+                    name: field(data, "name"),
+                    shared: true,
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  });
+                  setCreating(false);
+                  navigate(`${route}?section=tasks`);
+                }, false)}
+              >
+                <label>
+                  Workspace name
+                  <input
+                    name="name"
+                    placeholder="e.g. Design studio"
+                    autofocus
+                    required
+                    maxlength={80}
+                  />
+                </label>
+                <footer>
+                  <button
+                    type="button"
+                    disabled={creatingWorkspace.pending()}
+                    onClick={() => setCreating(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    class="primary-action"
+                    disabled={creatingWorkspace.pending()}
+                  >
+                    Create workspace
+                  </button>
+                </footer>
+              </form>
+            </WorkspaceDialog>
           </Show>
         </Loading>
       </Errored>

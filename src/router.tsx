@@ -1,18 +1,19 @@
 import { createRouter, defineRoutes, useNavigate } from "@solidjs/router";
-import { onSettled } from "solid-js";
+import { lazy, onSettled } from "solid-js";
 import App from "./App";
 import { LandingPage } from "./LandingPage";
 import AreaDetail from "./pages/AreaDetail";
 import AreaCalendar from "./pages/AreaCalendar";
 import Areas from "./pages/Areas";
 import Archive from "./pages/Archive";
-import Collaboration from "./pages/Collaboration";
 import Login from "./pages/Login";
 import Search from "./pages/Search";
 import Tags from "./pages/Tags";
 import Today from "./pages/Today";
 import Upcoming from "./pages/Upcoming";
 import { NotFoundPage } from "./pages/Placeholder";
+
+const Collaboration = lazy(() => import("./pages/Collaboration"));
 
 export type ItemPanelMode = "view" | "edit" | "create" | "archived";
 
@@ -25,6 +26,8 @@ export interface AppRouteSearch {
   q?: string;
   task?: string;
   discussion?: string;
+  section?: string;
+  type?: "Event";
 }
 
 function AppHome() {

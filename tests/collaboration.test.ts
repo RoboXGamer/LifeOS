@@ -188,6 +188,7 @@ describe("Workspace collaboration", () => {
       outsider,
       ownerId,
       memberId,
+      outsiderId,
       privateId,
       memberPrivateId,
       sharedId,
@@ -210,10 +211,25 @@ describe("Workspace collaboration", () => {
     await expect(
       member.query(api.items.get, { itemId: privateItem }),
     ).rejects.toThrow("Workspace not found");
-    const itemId = await owner.mutation(
-      api.items.create,
-      task(sharedId, "Pair work"),
-    );
+    await expect(
+      owner.mutation(api.items.create, {
+        ...task(sharedId, "Invalid assignment"),
+        assignees: [ownerId, outsiderId],
+      }),
+    ).rejects.toThrow("Choose current workspace members");
+    await expect(
+      member.mutation(api.items.create, {
+        ...task(sharedId, "Manager-only assignment"),
+        assignees: [memberId],
+      }),
+    ).rejects.toThrow("Workspace management access required");
+    expect(
+      await owner.query(api.items.list, { workspaceId: sharedId }),
+    ).toEqual([]);
+    const itemId = await owner.mutation(api.items.create, {
+      ...task(sharedId, "Pair work"),
+      assignees: [ownerId, memberId],
+    });
     await owner.mutation(api.collaboration.assign, {
       itemId,
       mode: "all",

@@ -11,6 +11,8 @@ import {
   requireWorkspaceOwner,
   requireWorkspaceAccess,
   findWorkspaceAccess,
+  requireWorkspaceManager,
+  workspaceRole,
 } from "./lib/auth";
 import {
   assignmentsFor,
@@ -468,10 +470,14 @@ export const quickCapture = mutation({
 });
 
 export const create = mutation({
-  args: { workspaceId: v.id("workspaces"), ...itemInput },
+  args: {
+    workspaceId: v.id("workspaces"),
+    ...itemInput,
+    assignees: v.optional(v.array(v.id("profiles"))),
+  },
   returns: v.id("items"),
   handler: async (ctx, args) => {
-    const { workspace, profile } = await requireWorkspaceAccess(
+    const { workspace, profile, role } = await requireWorkspaceAccess(
       ctx,
       args.workspaceId,
     );
@@ -481,6 +487,17 @@ export const create = mutation({
       (!args.type || args.type === "Expense" || args.type === "Income")
     ) {
       throw new Error("Choose Task, Note, or Event for shared Workspaces.");
+    }
+    const assignees = [...new Set(args.assignees ?? [])];
+    if (assignees.length) {
+      if (!workspace.shared || args.type !== "Task" || assignees.length > 50)
+        throw new Error("Choose up to 50 assignees for a shared task.");
+      requireWorkspaceManager(role);
+      for (const id of assignees) {
+        const assignee = await ctx.db.get("profiles", id);
+        if (!assignee || !(await workspaceRole(ctx, workspace, assignee)))
+          throw new Error("Choose current workspace members.");
+      }
     }
     await requireItemCapacity(ctx, args.workspaceId);
     let areaId = args.areaId;
@@ -509,10 +526,21 @@ export const create = mutation({
       ...fields,
       status: workspace.shared && args.type === "Task" ? "Todo" : fields.status,
       sharedCompletion:
-        workspace.shared && args.type === "Task" ? "all" : undefined,
+        workspace.shared && args.type === "Task"
+          ? assignees.length === 1
+            ? "single"
+            : "all"
+          : undefined,
       completedAt:
         !workspace.shared && fields.status === "Done" ? now : undefined,
     });
+    for (const profileId of assignees)
+      await ctx.db.insert("taskAssignments", {
+        itemId,
+        workspaceId: workspace._id,
+        profileId,
+        state: "pending",
+      });
     await setItemTags(ctx, itemId, args.workspaceId, args.tags);
     await queueAutomationEvent(
       ctx,

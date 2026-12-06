@@ -5,7 +5,14 @@ import { createMutation, createQuery } from "../../convex";
 import { useItems } from "../items/context";
 import { localDateKey, workspaceDateKey } from "../items/dates";
 import { useItemPanelRoute } from "../items/routing";
-import { Card, Feedback, field, useClock, useOperation } from "./ui";
+import {
+  Card,
+  Feedback,
+  field,
+  useClock,
+  useOperation,
+  WorkspaceDialog,
+} from "./ui";
 import { ItemFiles } from "./TeamTools";
 import { Icon, type IconName } from "../../Icon";
 
@@ -29,31 +36,26 @@ function week(now: number, timezone?: string) {
   };
 }
 
-const toolTabs: { name: string; icon: IconName; description: string }[] = [
+const toolTabs: { name: string; icon: IconName }[] = [
   {
     name: "Goals & habits",
     icon: "flag",
-    description: "Make progress on the things that matter.",
   },
   {
     name: "Recurring",
     icon: "calendar",
-    description: "Keep repeating commitments moving.",
   },
   {
     name: "Automations",
     icon: "sparkle",
-    description: "Let simple rules take care of the follow-up.",
   },
   {
     name: "Reminders",
     icon: "clock",
-    description: "Catch up on your in-app reminders.",
   },
   {
     name: "Files & notes",
     icon: "folder",
-    description: "Find the context attached to your work.",
   },
 ];
 
@@ -69,13 +71,6 @@ export function Productivity(
     );
   return (
     <section class="collab-toolbox">
-      <div class="collab-toolbox-heading">
-        <div>
-          <span class="collab-eyebrow">WORKSPACE TOOLS</span>
-          <h3>Make space for progress</h3>
-          <p>Everything you need to keep your work moving.</p>
-        </div>
-      </div>
       <div class="collab-tool-layout">
         <nav class="collab-tool-nav" aria-label="Workspace tools">
           <For each={availableTabs()}>
@@ -93,15 +88,6 @@ export function Productivity(
           </For>
         </nav>
         <div class="collab-tool-content">
-          <div class="collab-tool-intro">
-            <h4>{tab()}</h4>
-            <p>
-              {
-                availableTabs().find((entry) => entry.name === tab())
-                  ?.description
-              }
-            </p>
-          </div>
           <Show when={tab() === "Goals & habits"}>
             <Goals
               workspaceId={props.workspaceId}
@@ -767,6 +753,7 @@ function Recurring(props: WorkspaceScope) {
   const save = createMutation(api.recurrence.save);
   const operations = useOperation();
   const [selected, setSelected] = createSignal("");
+  const [configuring, setConfiguring] = createSignal(false);
   const row = () => data()?.find((schedule) => schedule.itemId === selected());
   const eligible = () =>
     items.activeItems.filter(
@@ -783,7 +770,10 @@ function Recurring(props: WorkspaceScope) {
         keyed={(schedule) => schedule._id}
         fallback={
           <p class="collab-empty">
-            Nothing repeats yet. Choose an item below to set up a schedule.
+            Nothing repeats yet.{" "}
+            {props.canManage
+              ? "Choose an item to set up a schedule."
+              : "Schedules set by a manager will appear here."}
           </p>
         }
       >
@@ -821,9 +811,12 @@ function Recurring(props: WorkspaceScope) {
               <div class="collab-actions">
                 <button
                   type="button"
-                  onClick={() => setSelected(schedule().itemId)}
+                  onClick={() => {
+                    setSelected(schedule().itemId);
+                    setConfiguring(true);
+                  }}
                 >
-                  Edit schedule below
+                  Edit schedule
                 </button>
                 <For each={["pause", "resume", "skip", "end"] as const}>
                   {(action) => (
@@ -865,118 +858,164 @@ function Recurring(props: WorkspaceScope) {
         )}
       </For>
       <Show when={props.canManage}>
-        <label class="collab-source-label">
-          Source Item{" "}
-          <select
-            value={selected()}
-            onChange={(event) => setSelected(event.currentTarget.value)}
+        <button
+          type="button"
+          class="primary-action"
+          disabled={!eligible().length}
+          onClick={() => {
+            setSelected("");
+            setConfiguring(true);
+          }}
+        >
+          <Icon name="plus" size={16} /> Set up a repeat
+        </button>
+        <Show when={!eligible().length}>
+          <p>Create a task or event first.</p>
+        </Show>
+        <Show when={configuring()}>
+          <WorkspaceDialog
+            title="Repeat an item"
+            pending={operations.pending()}
+            onClose={() => setConfiguring(false)}
           >
-            <option value="">Choose Item</option>
-            <For each={eligible()} keyed={(item) => item._id}>
-              {(item) => <option value={item()._id}>{item().title}</option>}
-            </For>
-          </select>
-        </label>
-        <Show when={selected()} keyed>
-          {(itemId) => (
-            <form
-              class="collab-form"
-              onSubmit={operations.submit(
-                (data) =>
-                  save({
-                    itemId: itemId as Id<"items">,
-                    frequency: field(
-                      data,
-                      "frequency",
-                    ) as Doc<"recurrenceSchedules">["frequency"],
-                    mode:
-                      field(data, "mode") === "completion"
-                        ? "completion"
-                        : "calendar",
-                    interval: Number(field(data, "interval")),
-                    weekdays: data.getAll("day").map(Number),
-                    timezone: field(data, "timezone"),
-                    anchor: field(data, "anchor"),
-                    endDate: field(data, "end") || undefined,
-                  }),
-                false,
-              )}
-            >
-              <label>
-                Repeat
-                <select name="frequency" value={row()?.frequency ?? "days"}>
-                  <option value="days">Every N days</option>
-                  <option value="weekdays">Selected weekdays</option>
-                  <option value="weeks">Every N weeks</option>
-                  <option value="months">Every N months</option>
-                </select>
-              </label>
-              <label>
-                Interval
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  name="interval"
-                  value={row()?.interval ?? 1}
-                  required
-                />
-              </label>
-              <label>
-                Mode
-                <select name="mode" value={row()?.mode ?? "calendar"}>
-                  <option value="calendar">Calendar</option>
-                  <option value="completion">After completion</option>
-                </select>
-              </label>
-              <fieldset>
-                <legend>Selected weekdays</legend>
-                <For each={["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]}>
-                  {(name, index) => (
-                    <label>
-                      <input
-                        type="checkbox"
-                        name="day"
-                        value={index()}
-                        defaultChecked={row()?.weekdays.includes(index())}
-                      />
-                      {name}
-                    </label>
-                  )}
+            <Feedback operations={operations} />
+            <label class="collab-source-label">
+              Item to repeat
+              <select
+                value={selected()}
+                onChange={(event) => setSelected(event.currentTarget.value)}
+              >
+                <option value="">Choose Item</option>
+                <For each={eligible()} keyed={(item) => item._id}>
+                  {(item) => <option value={item()._id}>{item().title}</option>}
                 </For>
-              </fieldset>
-              <label>
-                Time zone
-                <input
-                  name="timezone"
-                  value={
-                    row()?.timezone ??
-                    props.timezone ??
-                    Intl.DateTimeFormat().resolvedOptions().timeZone
-                  }
-                  required
-                />
-              </label>
-              <label>
-                Start
-                <input
-                  name="anchor"
-                  type="date"
-                  value={
-                    row()?.anchor ??
-                    eligible().find((item) => item._id === itemId)?.dueDate ??
-                    localDateKey()
-                  }
-                  required
-                />
-              </label>
-              <label>
-                End
-                <input name="end" type="date" value={row()?.endDate} />
-              </label>
-              <button disabled={operations.pending()}>Save schedule</button>
-            </form>
-          )}
+              </select>
+            </label>
+            <Show when={selected()} keyed>
+              {(itemId) => (
+                <form
+                  class="space-form"
+                  onSubmit={operations.submit(async (data) => {
+                    await save({
+                      itemId: itemId as Id<"items">,
+                      frequency: field(
+                        data,
+                        "frequency",
+                      ) as Doc<"recurrenceSchedules">["frequency"],
+                      mode:
+                        field(data, "mode") === "completion"
+                          ? "completion"
+                          : "calendar",
+                      interval: Number(field(data, "interval")),
+                      weekdays: data.getAll("day").map(Number),
+                      timezone: field(data, "timezone"),
+                      anchor: field(data, "anchor"),
+                      endDate: field(data, "end") || undefined,
+                    });
+                    setConfiguring(false);
+                  }, false)}
+                >
+                  <label>
+                    Repeat
+                    <select name="frequency" value={row()?.frequency ?? "days"}>
+                      <option value="days">Every N days</option>
+                      <option value="weekdays">Selected weekdays</option>
+                      <option value="weeks">Every N weeks</option>
+                      <option value="months">Every N months</option>
+                    </select>
+                  </label>
+                  <label>
+                    Interval
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      name="interval"
+                      value={row()?.interval ?? 1}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Mode
+                    <select name="mode" value={row()?.mode ?? "calendar"}>
+                      <option value="calendar">Calendar</option>
+                      <Show
+                        when={
+                          eligible().find((item) => item._id === itemId)
+                            ?.type !== "Event"
+                        }
+                      >
+                        <option value="completion">After completion</option>
+                      </Show>
+                    </select>
+                  </label>
+                  <fieldset class="space-assignee-picker">
+                    <legend>Selected weekdays</legend>
+                    <For
+                      each={["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]}
+                    >
+                      {(name, index) => (
+                        <label>
+                          <input
+                            type="checkbox"
+                            name="day"
+                            value={index()}
+                            defaultChecked={row()?.weekdays.includes(index())}
+                          />
+                          {name}
+                        </label>
+                      )}
+                    </For>
+                  </fieldset>
+                  <label>
+                    Time zone
+                    <input
+                      name="timezone"
+                      value={
+                        row()?.timezone ??
+                        props.timezone ??
+                        Intl.DateTimeFormat().resolvedOptions().timeZone
+                      }
+                      required
+                    />
+                  </label>
+                  <label>
+                    Start
+                    <input
+                      name="anchor"
+                      type="date"
+                      value={
+                        row()?.anchor ??
+                        eligible().find((item) => item._id === itemId)
+                          ?.dueDate ??
+                        localDateKey()
+                      }
+                      required
+                    />
+                  </label>
+                  <label>
+                    End
+                    <input name="end" type="date" value={row()?.endDate} />
+                  </label>
+                  <footer>
+                    <button
+                      type="button"
+                      disabled={operations.pending()}
+                      onClick={() => setConfiguring(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      class="primary-action"
+                      disabled={operations.pending()}
+                    >
+                      Save schedule
+                    </button>
+                  </footer>
+                </form>
+              )}
+            </Show>
+          </WorkspaceDialog>
         </Show>
       </Show>
     </Card>

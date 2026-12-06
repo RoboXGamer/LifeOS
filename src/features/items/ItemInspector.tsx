@@ -22,6 +22,12 @@ import {
 import { useItemPanelRoute } from "./routing";
 import { itemIcon, itemStatusLabel, itemTypes, priorityLabel } from "./types";
 import { useWorkspaces } from "../workspaces/context";
+import { api } from "../../../convex/_generated/api";
+import { createQuery } from "../../convex";
+import { TaskAssignments, TaskAssistant } from "../collaboration/TaskDetails";
+import { ItemFiles } from "../collaboration/TeamTools";
+import { ScheduleItemDialog } from "../collaboration/WorkspaceCalendar";
+import "../../pages/Collaboration.css";
 import "./ItemInspector.css";
 
 const statuses: ItemStatus[] = ["Todo", "In Progress", "Done"];
@@ -62,7 +68,12 @@ export function ItemInspector(props: { docked: boolean }) {
 
   onSettled(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && visible()) panel.close();
+      if (
+        event.key === "Escape" &&
+        visible() &&
+        !document.querySelector("dialog[open]")
+      )
+        panel.close();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -137,11 +148,18 @@ export function ItemInspector(props: { docked: boolean }) {
           >
             <ItemForm
               title={
-                panel.search().parent ? "Add child Item" : "Create an Item"
+                panel.search().parent
+                  ? "Add child Item"
+                  : panel.search().type === "Event"
+                    ? "New event"
+                    : "Create an Item"
               }
               initialAreaId={() => panel.search().area}
               initialParentId={() => panel.search().parent}
               initialDueDate={() => panel.search().date}
+              initialType={() =>
+                panel.search().type === "Event" ? "Event" : undefined
+              }
               onClose={panel.close}
               onSave={items.createItem}
               onSaved={panel.close}
@@ -206,6 +224,7 @@ function ItemForm(props: {
   initialAreaId: () => string | undefined;
   initialParentId: () => string | undefined;
   initialDueDate: () => string | undefined;
+  initialType?: () => ItemType | undefined;
   onClose: () => void;
   onSave: (input: ItemInput) => Promise<boolean>;
   onSaved: () => void;
@@ -218,7 +237,8 @@ function ItemForm(props: {
     items.itemById(props.initialParentId()) ?? undefined;
   const [title, setTitle] = createSignal(initial?.title ?? "");
   const [type, setType] = createSignal<ItemType | null>(
-    initial?.type ?? untrack(() => (shared() ? "Task" : null)),
+    initial?.type ??
+      untrack(() => props.initialType?.() ?? (shared() ? "Task" : null)),
   );
   const initialAreaId = untrack(
     () =>
@@ -537,7 +557,13 @@ function ItemForm(props: {
             Cancel
           </button>
           <button type="submit" class="primary-action" disabled={saving()}>
-            {saving() ? "Saving…" : props.item ? "Save changes" : "Create Item"}
+            {saving()
+              ? "Saving…"
+              : props.item
+                ? "Save changes"
+                : props.initialType?.() === "Event"
+                  ? "Create event"
+                  : "Create Item"}
           </button>
         </footer>
       </form>
@@ -554,6 +580,10 @@ function ItemViewPanel(props: {
   const workspace = useWorkspaces();
   const panel = useItemPanelRoute();
   const item = props.item;
+  const shared = () =>
+    workspace.activeWorkspace()?.shared &&
+    workspace.activeWorkspace()?.id === item().workspaceId;
+  const [privateNotes, setPrivateNotes] = createSignal(false);
   const area = () => items.areas().find((entry) => entry._id === item().areaId);
   const children = () => {
     const source = item().archived ? items.archivedItems : items.activeItems;
@@ -581,39 +611,60 @@ function ItemViewPanel(props: {
         </Show>
         <div class="item-view-title">
           <h3>{item().title}</h3>
+          <Show when={shared() && !item().archived}>
+            <button
+              type="button"
+              class="space-item-edit"
+              onClick={props.onEdit}
+            >
+              <Icon name="edit" size={15} /> Edit
+            </button>
+          </Show>
         </div>
 
         <div class="item-property-grid">
-          <ItemProperty icon={itemIcon(item().type)} label="Type">
-            {item().type ?? "Unsorted"}
-          </ItemProperty>
-          <ItemProperty icon="folder" label="Area">
-            {area()?.name ?? "Inbox"}
-          </ItemProperty>
-          <ItemProperty icon="list" label="Status">
-            <span
-              class={[
-                "item-property-badge",
-                `status-${itemStatusLabel(item())?.toLowerCase().replace(" ", "-") ?? "none"}`,
-              ]}
-            >
-              {itemStatusLabel(item()) ?? "None"}
-            </span>
-          </ItemProperty>
-          <ItemProperty icon="flag" label="Priority">
-            <span
-              class={[
-                "item-property-badge",
-                `priority-${priorityLabel(item().priority)?.toLowerCase() ?? "none"}`,
-              ]}
-            >
-              {priorityLabel(item().priority) ?? "None"}
-            </span>
-          </ItemProperty>
+          <Show when={!shared()}>
+            <ItemProperty icon={itemIcon(item().type)} label="Type">
+              {item().type ?? "Unsorted"}
+            </ItemProperty>
+          </Show>
+          <Show when={area() || !shared()}>
+            <ItemProperty icon="folder" label="Area">
+              {area()?.name ?? "Inbox"}
+            </ItemProperty>
+          </Show>
+          <Show when={itemStatusLabel(item()) || !shared()}>
+            <ItemProperty icon="list" label="Status">
+              <span
+                class={[
+                  "item-property-badge",
+                  `status-${itemStatusLabel(item())?.toLowerCase().replace(" ", "-") ?? "none"}`,
+                ]}
+              >
+                {itemStatusLabel(item()) ?? "None"}
+              </span>
+            </ItemProperty>
+          </Show>
+          <Show when={item().priority !== undefined || !shared()}>
+            <ItemProperty icon="flag" label="Priority">
+              <span
+                class={[
+                  "item-property-badge",
+                  `priority-${priorityLabel(item().priority)?.toLowerCase() ?? "none"}`,
+                ]}
+              >
+                {priorityLabel(item().priority) ?? "None"}
+              </span>
+            </ItemProperty>
+          </Show>
           <Show when={item().dueDate}>
             {(date) => (
               <ItemProperty icon="calendar" label="Due Date" strong>
-                {date()}
+                {new Date(date() + "T12:00:00").toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}
               </ItemProperty>
             )}
           </Show>
@@ -632,9 +683,38 @@ function ItemViewPanel(props: {
 
         <Show when={item().description}>
           <section class="item-description">
-            <span>Notes</span>
+            <span>Description</span>
             <p>{item().description}</p>
           </section>
+        </Show>
+        <Show when={item().referenceUrl}>
+          {(url) => (
+            <a
+              class="space-reference"
+              href={url()}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open reference link
+            </a>
+          )}
+        </Show>
+
+        <Show when={shared() && !item().archived && item()._id} keyed>
+          {(_id) => <SharedItemDetails item={item()} />}
+        </Show>
+        <Show when={!shared() && !item().archived}>
+          <details
+            class="space-item-section"
+            onToggle={(event) => setPrivateNotes(event.currentTarget.open)}
+          >
+            <summary>Notes and files</summary>
+            <Show when={privateNotes() && item()._id} keyed>
+              {(id) => (
+                <ItemFiles workspaceId={item().workspaceId} itemId={id} />
+              )}
+            </Show>
+          </details>
         </Show>
 
         <Show when={!item().archived}>
@@ -678,27 +758,11 @@ function ItemViewPanel(props: {
         </Show>
 
         <footer class="item-view-actions">
-          <Show when={!item().archived}>
+          <Show when={!item().archived && !shared()}>
             <button type="button" onClick={props.onEdit}>
               <Icon name="edit" size={16} />
               Edit
             </button>
-          </Show>
-          <Show
-            when={
-              workspace.activeWorkspace()?.shared &&
-              item().type === "Task" &&
-              !item().archived
-            }
-          >
-            <a href={`/app/collaboration?task=${item()._id}`}>
-              Open assignments
-            </a>
-          </Show>
-          <Show when={workspace.activeWorkspace()?.shared && !item().archived}>
-            <a href={`/app/collaboration?discussion=${item()._id}`}>
-              Open discussion
-            </a>
           </Show>
           <Show when={workspace.activeWorkspace()?.role === "owner"}>
             <button
@@ -725,6 +789,45 @@ function ItemViewPanel(props: {
         </footer>
       </div>
     </>
+  );
+}
+
+function SharedItemDetails(props: { item: ItemView }) {
+  const team = createQuery(api.collaboration.overview, () => ({
+    workspaceId: props.item.workspaceId,
+  }));
+  const [scheduling, setScheduling] = createSignal(false);
+  return (
+    <Show when={team()}>
+      {(view) => (
+        <>
+          <div class="space-item-section space-schedule-action">
+            <button type="button" onClick={() => setScheduling(true)}>
+              <Icon name="calendar" size={16} />{" "}
+              {props.item.dueDate ? "Change schedule" : "Add to calendar"}
+            </button>
+          </div>
+          <Show when={scheduling()}>
+            <ScheduleItemDialog
+              item={props.item}
+              team={view()}
+              onClose={() => setScheduling(false)}
+            />
+          </Show>
+          <Show when={props.item.type === "Task"}>
+            <TaskAssignments item={props.item} team={view()} />
+          </Show>
+          <ItemFiles
+            workspaceId={props.item.workspaceId}
+            itemId={props.item._id}
+            members={view().members}
+          />
+          <Show when={props.item.type === "Task"}>
+            <TaskAssistant item={props.item} />
+          </Show>
+        </>
+      )}
+    </Show>
   );
 }
 
