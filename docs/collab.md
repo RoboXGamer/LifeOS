@@ -1,6 +1,16 @@
 # Life OS collaborative spaces
 
-**Ideation draft.** One account supports a private Personal Space and multiple Collaborative Workspaces that users can create or join with friends, classmates, project partners, or teams. People keep managing their own lives while sharing selected commitments, encouraging each other, and working toward common goals.
+One account supports private Personal Workspaces and multiple shared Workspaces that users can create or join with friends, classmates, project partners, or teams. People keep managing their own lives while sharing selected commitments, encouraging each other, and working toward common goals.
+
+## Use collaboration
+
+Open **Collaboration** from the app sidebar. A permanent account can create a shared Workspace or accept an invitation. An owner or manager can invite another account by username, assign Tasks, and manage recurrence and automation rules. The shared dashboard has tabs for Tasks, Calendar, Sharing, Goals & routines, and Team. The existing Workspace switcher also lists joined Workspaces. For a private Workspace, Collaboration opens its goals, habits, recurrence, automation, and reminders.
+
+**Task completion** tracks each assignee separately. An Item's inspector links directly to its shared assignments and discussion. **Sharing** lets members preview individual Tasks, an Area, or a tag before copying, linking, or moving Tasks. Personal progress totals and recent completion history have separate consent controls. **Team** includes availability, focus sessions, discussions, and shared notes. Meeting notes can create a calendar Event with linked notes. Private Item files and shared discussion attachments support files up to 64 KiB.
+
+AI suggestions appear when a deployment operator configures `LIFE_OS_AI_URL` with an HTTPS [Chat Completions endpoint](https://developers.openai.com/api/reference/resources/chat), `LIFE_OS_AI_MODEL`, and `LIFE_OS_AI_KEY`. A member confirms one shared Task title and any context they enter. Suggestions are drafts displayed to the requester.
+
+Run `pnpm test:collaboration` to check the Convex handlers. An isolated local Convex smoke test also covered Better Auth signup, invitations, private Workspace isolation, two-member completion, and revocation while a subscription stayed open. It exercised link revocation, habit corrections, scoped attachments, and recurring Tasks and reminders created by the scheduled functions. A separate headless Chrome check covered account conversion, Workspace creation, assigning and completing a Task, meeting notes, the calendar, and mobile width.
 
 ## Space and access model
 
@@ -58,7 +68,7 @@ The Workspace dashboard shows members, shared-task progress, opted-in member pro
 | Availability               | Optional free, busy, or open-to-collaboration status to find common working times.                                                                                   |
 | Further ideas              | Kanban, shared habit tracking, meeting planning and notes, retrospectives, analytics, contribution history, a shared resource library, and AI-assisted productivity. |
 
-## Possible build order
+## Build sequence
 
 1. **Foundation:** Keep existing Workspaces private. Add shared Workspace creation, invitations, membership, permissions, and switching.
 2. **Core collaboration:** Reuse Item lists and the inspector in a shared Workspace. Add assignments and completion, then adapt the Area calendar to a shared Workspace calendar.
@@ -66,7 +76,9 @@ The Workspace dashboard shows members, shared-task progress, opted-in member pro
 4. **Team productivity:** Add goals, milestones, discussions, notes, and the activity feed.
 5. **Advanced:** Explore focus sessions, availability, Kanban, retrospectives, analytics, and AI assistance.
 
-## Current-code audit
+## Pre-collaboration code audit
+
+This records the baseline used to decide what to reuse.
 
 | Area                           | What Life OS has today                                                                                                                                                                                                                                                                            | What collaboration needs                                                                                                                                                                                                                    |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -91,11 +103,11 @@ Reference baseline `main` at `8ed0bdf` passed type-checking and all 12 isolated 
 
 ## Design recommendations
 
-These are proposed rules for the draft.
+These rules guide the collaboration implementation.
 
 - **Access:** Start shared Workspaces as a separate, explicit creation flow and keep every existing Workspace private. Use permanent accounts for invitations and membership. Authorize live queries and mutations against current membership and role, including direct Item links, search, calendar, tags, and Archive. Keep archive and deletion controls owner-only at first.
 - **Completion:** A shared Task is done when all its required assignments are complete. Single-assignee mode uses one required assignment. A pending assignment from a departing member needs reassignment or an explicit waiver. Losing the last assignee leaves the Task unassigned. Preserve completed assignments as history. Reassignments start pending, and a completed Task stays closed until someone explicitly reopens it. When recurrence is added, each occurrence gets independent assignments and completion.
 - **Progress:** Start with active Task Items in one private Workspace the member chooses. For day, week, and month, count Tasks whose due date falls in the period, using the shared Workspace's configured time zone to choose calendar boundaries. Count undated Tasks only in all-time totals. Compute counts on the server against the selected scope. Label the result as Tasks due in the period and currently done. Actual completion history needs timestamped status changes. Make aggregate sharing a separate opt-in, so someone can share selected tasks with or without totals.
 - **Ownership and revocation:** Copy and Move produce Workspace-owned records. Preview the destination fields, included children, and ownership before confirming either action. Map selected Areas and tags to the destination and keep personal references out of shared records. Keep Link one-way at first, from the personal source to an allowlisted Workspace view. Revoking a Link or progress grant removes the shared view, with history retaining only an entry that sharing ended. When a member leaves, revoke their Workspace access and personal grants, keep Workspace-owned Tasks and activity history, and flag pending assignments for review. Require the owner to transfer ownership before leaving.
 
-**First slice:** Create a shared Workspace, invite a second member, assign one Task to both, and verify that each member can complete their part. Then remove a member while they have the Workspace open. Check that their live views, direct links, and writes lose access while a separate private Workspace stays inaccessible throughout.
+**Acceptance scenario:** Create a shared Workspace, invite a second member, and assign one Task to both. Each member completes their own part. Remove a member while their Workspace subscription is open. The subscription clears, direct reads and writes lose access, and the separate private Workspace stays private throughout.

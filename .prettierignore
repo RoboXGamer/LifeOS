@@ -1,5 +1,6 @@
 dist
 node_modules
 convex/_generated
+.convex
 public
 pnpm-lock.yaml

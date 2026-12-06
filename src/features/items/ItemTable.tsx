@@ -91,11 +91,18 @@ export function ItemTableRow(props: {
             aria-label={
               props.item.status === "Done"
                 ? "Mark task incomplete"
-                : "Complete task"
+                : props.item.sharedCompletion
+                  ? "Open shared Task assignments"
+                  : "Complete task"
             }
             onClick={(event) => {
               event.stopPropagation();
-              props.onToggleTask(props.item._id, props.item.status !== "Done");
+              if (props.item.sharedCompletion) props.onOpen(props.item._id);
+              else
+                props.onToggleTask(
+                  props.item._id,
+                  props.item.status !== "Done",
+                );
             }}
           >
             <Show when={props.item.status === "Done"}>✓</Show>

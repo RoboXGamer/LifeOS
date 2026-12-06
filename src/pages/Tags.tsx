@@ -88,13 +88,19 @@ export default function Tags() {
                     <div class="tag-actions">
                       <button
                         type="button"
+                        disabled={
+                          workspaces.activeWorkspace()?.role !== "owner"
+                        }
                         onClick={() => beginRename(tag()._id, tag().name)}
                       >
                         Rename
                       </button>
                       <button
                         type="button"
-                        disabled={tag().itemCount > 0}
+                        disabled={
+                          tag().itemCount > 0 ||
+                          workspaces.activeWorkspace()?.role !== "owner"
+                        }
                         title={
                           tag().itemCount > 0
                             ? "Remove this Tag from its Items first"

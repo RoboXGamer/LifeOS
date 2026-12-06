@@ -4,9 +4,11 @@ import { v } from "convex/values";
 
 const app = defineApp({
   env: {
-    CONVEX_SITE_URL: v.optional(v.string()),
     SITE_URL: v.optional(v.string()),
     TRUSTED_ORIGINS: v.optional(v.string()),
+    LIFE_OS_AI_URL: v.optional(v.string()),
+    LIFE_OS_AI_KEY: v.optional(v.string()),
+    LIFE_OS_AI_MODEL: v.optional(v.string()),
   },
 });
 

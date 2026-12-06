@@ -90,8 +90,8 @@ export function createQuery<Query extends FunctionReference<"query">>(
 
       const queue: FunctionReturnType<Query>[] = [];
       let nextResolve:
-        | ((result: IteratorResult<FunctionReturnType<Query>>) => void)
-        | null = null;
+        ((result: IteratorResult<FunctionReturnType<Query>>) => void) | null =
+        null;
       let nextReject: ((reason?: unknown) => void) | null = null;
       let pendingError: Error | null = null;
       let closed = false;

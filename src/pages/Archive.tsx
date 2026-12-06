@@ -16,6 +16,7 @@ type Removal =
 
 export default function Archive() {
   const workspaces = useWorkspaces();
+  const canManageArchive = () => workspaces.activeWorkspace()?.role === "owner";
   const items = useItems();
   const panel = useItemPanelRoute();
   const archivedAreas = createQuery(
@@ -158,6 +159,7 @@ export default function Archive() {
                 <div class="archive-actions">
                   <button
                     type="button"
+                    disabled={!canManageArchive()}
                     onClick={() => items.setArchived(item()._id, false)}
                   >
                     Restore
@@ -165,6 +167,7 @@ export default function Archive() {
                   <button
                     type="button"
                     class="danger"
+                    disabled={!canManageArchive()}
                     onClick={() =>
                       openRemoval({
                         kind: "item",
@@ -196,6 +199,7 @@ export default function Archive() {
                 <div class="archive-actions">
                   <button
                     type="button"
+                    disabled={!canManageArchive()}
                     onClick={() =>
                       areaArchiveMutation({
                         areaId: area()._id,
@@ -208,6 +212,7 @@ export default function Archive() {
                   <button
                     type="button"
                     class="danger"
+                    disabled={!canManageArchive()}
                     onClick={() =>
                       openRemoval({
                         kind: "area",

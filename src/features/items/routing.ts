@@ -16,7 +16,12 @@ export function useItemPanelRoute() {
   const search = () => location.query as AppRouteSearch;
 
   const update = (next: AppRouteSearch, replace = false) => {
-    const merged = { ...next, q: search().q };
+    const merged = {
+      ...next,
+      q: search().q,
+      task: search().task,
+      discussion: search().discussion,
+    };
     navigate(`${location.pathname}${toQueryString(merged)}`, {
       replace,
       scroll: false,

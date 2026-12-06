@@ -2,11 +2,13 @@ import { createSignal, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import { authClient } from "../auth/client";
+import { useAuthState } from "../auth/context";
 import { createQuery, toError } from "../convex";
 import "./Login.css";
 
 export default function Login() {
   const navigate = useNavigate();
+  const auth = useAuthState();
   const profile = createQuery(api.profiles.current, {}, {});
   const [mode, setMode] = createSignal<"signup" | "signin">("signup");
   const [identifier, setIdentifier] = createSignal("");
@@ -53,7 +55,7 @@ export default function Login() {
           throw new Error(result.error.message ?? "Sign in failed.");
         }
       }
-      authClient.$store.notify("$sessionSignal");
+      await auth.refreshSession();
       void navigate("/app/areas", { replace: true });
     } catch (reason) {
       setError(toError(reason).message);

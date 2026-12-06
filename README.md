@@ -27,6 +27,7 @@ Run `pnpm dev`. The root `/` shows the waitlist page. Open `/app` directly to tr
 | ---------------------------------- | ---------------------------------------- |
 | `pnpm run build`                   | Frontend TypeScript and production build |
 | `pnpm exec tsc -p convex --noEmit` | Convex TypeScript                        |
+| `pnpm test:collaboration`          | Collaboration, access, and routines      |
 | `pnpm run ready`                   | Repository formatting and frontend build |
 
 ## Project docs
@@ -34,5 +35,6 @@ Run `pnpm dev`. The root `/` shows the waitlist page. Open `/app` directly to tr
 - [Vision](./VISION.md) explains the problem Life OS is designed to solve.
 - [V1 scope](./V1_SCOPE_REV2.md) defines the product and data rules.
 - [User flows](./docs/user-flows.md) describes the current app experience.
+- [Collaboration](./docs/collab.md) describes shared Workspaces, sharing, and productivity tools.
 - [Launch plan](./PLAN.md) tracks remaining work and release checks.
 - [Contributor guidance](./AGENTS.md) maps the code and Solid 2 conventions.

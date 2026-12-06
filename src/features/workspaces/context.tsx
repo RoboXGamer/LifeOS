@@ -17,6 +17,8 @@ export interface WorkspaceSummary {
   name: string;
   createdAt: number;
   updatedAt: number;
+  shared: boolean;
+  role: "owner" | "manager" | "member";
 }
 
 interface WorkspaceState {
@@ -30,7 +32,7 @@ interface WorkspaceModel {
   activeWorkspace: Accessor<WorkspaceSummary | undefined>;
   error: Accessor<string | null>;
   clearError: () => void;
-  createWorkspace: (name: string) => void;
+  createWorkspace: (name: string, shared?: boolean) => void;
   renameWorkspace: (workspaceId: Id<"workspaces">, name: string) => void;
   selectWorkspace: (workspaceId: Id<"workspaces">) => void;
   archiveWorkspace: (workspaceId: Id<"workspaces">) => void;
@@ -75,22 +77,32 @@ export function WorkspaceProvider(props: ParentProps) {
 
   const recordFailure = (reason: unknown) => setError(toError(reason).message);
 
-  const createWorkspace = action(function* (name: string) {
+  const createWorkspace = action(function* (name: string, shared = false) {
     const cleanName = name.trim();
     if (!cleanName) return;
     setError(null);
     const now = Date.now();
     const tempId = `temp-${nanoid()}` as Id<"workspaces">;
-    setState((draft) => {
-      draft.workspaces.push({
-        id: tempId,
-        name: cleanName,
-        createdAt: now,
-        updatedAt: now,
+    if (!shared) {
+      setState((draft) => {
+        draft.workspaces.push({
+          id: tempId,
+          name: cleanName,
+          createdAt: now,
+          updatedAt: now,
+          shared,
+          role: "owner",
+        });
       });
-    });
+    }
     try {
-      yield createWorkspaceMutation({ name: cleanName });
+      yield createWorkspaceMutation({
+        name: cleanName,
+        shared,
+        timezone: shared
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone
+          : undefined,
+      });
     } catch (reason) {
       recordFailure(reason);
     }
@@ -128,7 +140,11 @@ export function WorkspaceProvider(props: ParentProps) {
   });
 
   const selectWorkspace = action(function* (workspaceId: Id<"workspaces">) {
-    if (workspaceId === state.activeWorkspaceId) return;
+    if (
+      workspaceId === state.activeWorkspaceId ||
+      workspaceId.startsWith("temp-")
+    )
+      return;
     setError(null);
     setState((draft) => {
       draft.activeWorkspaceId = workspaceId;

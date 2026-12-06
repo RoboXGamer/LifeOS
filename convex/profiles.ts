@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
-import { requireProfile } from "./lib/auth";
+import { currentProfile, requireProfile, visibleWorkspaces } from "./lib/auth";
 import { cleanUsername } from "./lib/validation";
 
 const defaultTags = [
@@ -107,6 +107,7 @@ export const bootstrap = mutation({
       .withIndex("by_authUserId", (q) => q.eq("authUserId", authUserId))
       .unique();
 
+    if (profile?.suspended) throw new Error("This account is suspended.");
     if (!profile) {
       const profileId = await ctx.db.insert("profiles", {
         authUserId,
@@ -134,12 +135,14 @@ export const bootstrap = mutation({
     if (!profile) throw new Error("Life OS profile could not be created.");
     const profileId = profile._id;
 
-    let workspaces = await ctx.db
+    const workspaces = await ctx.db
       .query("workspaces")
       .withIndex("by_ownerId", (q) => q.eq("ownerId", profileId))
       .take(100);
 
-    if (workspaces.length === 0) {
+    if (
+      !workspaces.some((workspace) => !workspace.shared && !workspace.archived)
+    ) {
       const workspaceId = await ctx.db.insert("workspaces", {
         ownerId: profile._id,
         name: "My Life",
@@ -160,14 +163,14 @@ export const bootstrap = mutation({
         updatedAt: now,
       });
       profile = { ...profile, activeWorkspaceId: workspaceId, updatedAt: now };
-      workspaces = [(await ctx.db.get("workspaces", workspaceId))!];
     }
 
-    const activeWorkspace =
-      workspaces.find(
-        (workspace) =>
-          workspace._id === profile.activeWorkspaceId && !workspace.archived,
-      ) ?? workspaces.find((workspace) => !workspace.archived);
+    const available = await visibleWorkspaces(ctx, profile);
+    const activeWorkspace = (
+      available.find(
+        ({ workspace }) => workspace._id === profile.activeWorkspaceId,
+      ) ?? available[0]
+    )?.workspace;
 
     if (activeWorkspace && activeWorkspace._id !== profile.activeWorkspaceId) {
       await ctx.db.patch("profiles", profile._id, {
@@ -191,17 +194,21 @@ export const bootstrap = mutation({
 
 export const current = query({
   args: {},
-  returns: v.object({
-    id: v.id("profiles"),
-    username: v.union(v.string(), v.null()),
-    email: v.union(v.string(), v.null()),
-    isAnonymous: v.boolean(),
-    role: v.union(v.literal("user"), v.literal("admin")),
-    activeWorkspaceId: v.union(v.id("workspaces"), v.null()),
-    usernameChangedAt: v.union(v.number(), v.null()),
-  }),
+  returns: v.union(
+    v.object({
+      id: v.id("profiles"),
+      username: v.union(v.string(), v.null()),
+      email: v.union(v.string(), v.null()),
+      isAnonymous: v.boolean(),
+      role: v.union(v.literal("user"), v.literal("admin")),
+      activeWorkspaceId: v.union(v.id("workspaces"), v.null()),
+      usernameChangedAt: v.union(v.number(), v.null()),
+    }),
+    v.null(),
+  ),
   handler: async (ctx) => {
-    const profile = await requireProfile(ctx);
+    const profile = await currentProfile(ctx);
+    if (!profile) return null;
     return {
       id: profile._id,
       username: profile.username ?? null,

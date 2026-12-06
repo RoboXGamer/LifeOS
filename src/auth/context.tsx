@@ -15,6 +15,7 @@ interface AuthState {
   ready: Accessor<boolean>;
   error: Accessor<string | null>;
   retry: () => void;
+  refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState>();
@@ -23,16 +24,12 @@ export function AuthProvider(props: ParentProps) {
   const [ready, setReady] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   let anonymousRequest: Promise<unknown> | null = null;
-  let activeSessionId: string | null = null;
+  let connection: {
+    id: string;
+    ready: Promise<void>;
+    cancel: () => void;
+  } | null = null;
   let disposed = false;
-
-  const bootstrapProfile = async () => {
-    await convex.mutation(api.profiles.bootstrap, {});
-    if (!disposed) {
-      setError(null);
-      setReady(true);
-    }
-  };
 
   const fetchAccessToken = async () => {
     const result = await authClient.convex.token({
@@ -42,21 +39,56 @@ export function AuthProvider(props: ParentProps) {
   };
 
   const connectSession = (sessionId: string) => {
-    if (activeSessionId === sessionId) return;
-    activeSessionId = sessionId;
+    if (connection?.id === sessionId) return connection.ready;
+    connection?.cancel();
     setReady(false);
-    convex.setAuth(fetchAccessToken, (isAuthenticated) => {
-      if (!isAuthenticated || disposed) return;
-      void bootstrapProfile().catch((reason: unknown) => {
-        if (!disposed) {
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Life OS could not prepare your profile.",
-          );
-        }
-      });
+    setError(null);
+    let resolveReady!: () => void;
+    let rejectReady!: (reason: unknown) => void;
+    const promise = new Promise<void>((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
     });
+    const current = {
+      id: sessionId,
+      ready: promise,
+      cancel: () => rejectReady(new Error("The session changed.")),
+    };
+    connection = current;
+    let bootstrapping = false;
+    const fail = (reason: unknown) => {
+      if (disposed || connection !== current) return;
+      connection = null;
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Life OS could not prepare your profile.",
+      );
+      rejectReady(reason);
+    };
+    convex.setAuth(fetchAccessToken, (isAuthenticated) => {
+      if (disposed || connection !== current) return;
+      if (!isAuthenticated) {
+        setReady(false);
+        fail(new Error("Life OS could not authenticate your session."));
+        return;
+      }
+      if (bootstrapping) return;
+      bootstrapping = true;
+      void convex.mutation(api.profiles.bootstrap, {}).then(() => {
+        if (disposed || connection !== current) return;
+        setReady(true);
+        resolveReady();
+      }, fail);
+    });
+    return promise;
+  };
+
+  const refreshSession = async () => {
+    const result = await authClient.getSession();
+    const sessionId = result.data?.session.id;
+    if (!sessionId) throw new Error("Life OS could not refresh your session.");
+    await connectSession(sessionId);
   };
 
   const ensureAnonymousSession = () => {
@@ -88,8 +120,9 @@ export function AuthProvider(props: ParentProps) {
   const retry = () => {
     setError(null);
     setReady(false);
-    authClient.$store.notify("$sessionSignal");
-    ensureAnonymousSession();
+    void refreshSession().catch(() =>
+      authClient.$store.notify("$sessionSignal"),
+    );
   };
 
   onSettled(() => {
@@ -97,9 +130,11 @@ export function AuthProvider(props: ParentProps) {
       if (snapshot.isPending) return;
       const sessionId = snapshot.data?.session.id;
       if (sessionId) {
-        connectSession(sessionId);
+        void connectSession(sessionId).catch(() => {});
       } else {
-        activeSessionId = null;
+        connection?.cancel();
+        connection = null;
+        setReady(false);
         convex.setAuth(async () => null);
         ensureAnonymousSession();
       }
@@ -107,12 +142,13 @@ export function AuthProvider(props: ParentProps) {
 
     return () => {
       disposed = true;
+      connection?.cancel();
       unsubscribe();
       convex.setAuth(async () => null);
     };
   });
 
-  const state: AuthState = { ready, error, retry };
+  const state: AuthState = { ready, error, retry, refreshSession };
 
   return (
     <AuthContext value={state}>

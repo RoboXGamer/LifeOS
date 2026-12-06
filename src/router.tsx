@@ -6,6 +6,7 @@ import AreaDetail from "./pages/AreaDetail";
 import AreaCalendar from "./pages/AreaCalendar";
 import Areas from "./pages/Areas";
 import Archive from "./pages/Archive";
+import Collaboration from "./pages/Collaboration";
 import Login from "./pages/Login";
 import Search from "./pages/Search";
 import Tags from "./pages/Tags";
@@ -22,6 +23,8 @@ export interface AppRouteSearch {
   area?: string;
   date?: string;
   q?: string;
+  task?: string;
+  discussion?: string;
 }
 
 function AppHome() {
@@ -44,6 +47,7 @@ const routes = defineRoutes([
       { path: "/upcoming", component: Upcoming },
       { path: "/tags", component: Tags },
       { path: "/archive", component: Archive },
+      { path: "/collaboration", component: Collaboration },
       { path: "/login", component: Login },
       { path: "/search", component: Search },
     ],

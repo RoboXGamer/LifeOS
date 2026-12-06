@@ -9,7 +9,10 @@ import {
 import "./App.css";
 import { Icon } from "./Icon.tsx";
 import { useLocation, type RouteSectionProps } from "@solidjs/router";
-import { WorkspaceProvider } from "./features/workspaces/context";
+import {
+  WorkspaceProvider,
+  useWorkspaces,
+} from "./features/workspaces/context";
 import { WorkspaceMenu } from "./features/workspaces/WorkspaceMenu";
 import { ItemProvider } from "./features/items/context";
 import { InboxPanel } from "./features/items/InboxPanel";
@@ -20,6 +23,7 @@ import { AuthProvider } from "./auth/context";
 
 const navItems = [
   { id: "areas", label: "Areas", icon: "grid" },
+  { id: "collaboration", label: "Collaboration", icon: "users" },
   { id: "today", label: "Today", icon: "checkSquare" },
   { id: "upcoming", label: "Upcoming", icon: "calendar" },
   { id: "tags", label: "Tags", icon: "tag" },
@@ -39,12 +43,15 @@ function App(props: RouteSectionProps) {
 }
 
 function AppShell(props: ParentProps) {
+  const workspaces = useWorkspaces();
   const desktopMedia = window.matchMedia("(min-width: 681px)");
   const [desktopShell, setDesktopShell] = createSignal(desktopMedia.matches);
   const desktopInboxOpen =
     desktopMedia.matches &&
     localStorage.getItem("life-os-inbox-collapsed") !== "true";
   const [inboxOpen, toggleInbox] = createSignal(desktopInboxOpen);
+  const privateInboxOpen = () =>
+    inboxOpen() && !workspaces.activeWorkspace()?.shared;
   const [searchOpen, setSearchOpen] = createSignal(false);
   const location = useLocation();
   const itemPanel = useItemPanelRoute();
@@ -91,20 +98,28 @@ function AppShell(props: ParentProps) {
     if (!desktopShell()) closeInbox(false);
   };
 
-  createEffect(inboxOpen, (open) => {
-    if (desktopShell()) {
-      localStorage.setItem("life-os-inbox-collapsed", String(!open));
-    }
-    if (open) {
-      queueMicrotask(() =>
-        document.querySelector<HTMLInputElement>("#quick-capture")?.focus(),
-      );
-    }
-  });
+  createEffect(
+    () => ({
+      open: privateInboxOpen(),
+      desktop: desktopShell(),
+      shared: workspaces.activeWorkspace()?.shared,
+    }),
+    ({ open, desktop, shared }) => {
+      if (desktop && !shared) {
+        localStorage.setItem("life-os-inbox-collapsed", String(!open));
+      }
+      if (open) {
+        queueMicrotask(() =>
+          document.querySelector<HTMLInputElement>("#quick-capture")?.focus(),
+        );
+      }
+    },
+  );
 
   onSettled(() => {
     const openInbox = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.code === "Space") {
+        if (workspaces.activeWorkspace()?.shared) return;
         event.preventDefault();
         if (!inboxOpen()) toggleInboxPanel();
       }
@@ -129,7 +144,7 @@ function AppShell(props: ParentProps) {
       <div
         id="app"
         class={{
-          "inbox-open": inboxOpen(),
+          "inbox-open": privateInboxOpen(),
           "inspector-open": inspectorOpen(),
         }}
       >
@@ -140,6 +155,7 @@ function AppShell(props: ParentProps) {
               class={["nav-button", { active: inboxOpen() }]}
               aria-label="Inbox"
               title="Inbox"
+              disabled={workspaces.activeWorkspace()?.shared}
               onClick={toggleInboxPanel}
             >
               <Icon name="inbox" size={22} />
@@ -161,12 +177,14 @@ function AppShell(props: ParentProps) {
           </nav>
           <WorkspaceMenu />
         </aside>
-        <div class={["inbox-host", { open: inboxOpen() }]}>
-          <InboxPanel
-            open={inboxOpen()}
-            docked={desktopShell()}
-            onClose={closeInbox}
-          />
+        <div class={["inbox-host", { open: privateInboxOpen() }]}>
+          <Show when={!workspaces.activeWorkspace()?.shared}>
+            <InboxPanel
+              open={inboxOpen()}
+              docked={desktopShell()}
+              onClose={closeInbox}
+            />
+          </Show>
         </div>
         <main class="main">{props.children}</main>
         <ItemInspector docked={desktopShell()} />

@@ -289,6 +289,9 @@ export default function Areas() {
                         <button
                           type="button"
                           aria-label={`Archive ${area().name}`}
+                          disabled={
+                            workspaces.activeWorkspace()?.role !== "owner"
+                          }
                           onClick={() => archiveArea(area()._id)}
                         >
                           <Icon name="archive" size={16} />

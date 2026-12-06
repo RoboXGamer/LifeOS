@@ -38,10 +38,15 @@ export function ItemRow(props: {
         <button
           type="button"
           class="product-item-check"
-          aria-label={`${item().status === "Done" ? "Reopen" : "Complete"} ${item().title}`}
-          onClick={() =>
-            props.onToggleTask?.(item()._id, item().status !== "Done")
+          aria-label={
+            item().sharedCompletion
+              ? `Open assignments for ${item().title}`
+              : `${item().status === "Done" ? "Reopen" : "Complete"} ${item().title}`
           }
+          onClick={() => {
+            if (item().sharedCompletion) props.onOpen(item()._id);
+            else props.onToggleTask?.(item()._id, item().status !== "Done");
+          }}
         >
           <Icon name="checkSquare" size={18} />
         </button>

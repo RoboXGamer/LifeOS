@@ -1,6 +1,12 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
-import { requireProfile, requireWorkspaceOwner } from "./lib/auth";
+import {
+  findWorkspaceAccess,
+  requireProfile,
+  requireWorkspaceAccess,
+  requireWorkspaceOwner,
+} from "./lib/auth";
 import {
   cleanColor,
   cleanDescription,
@@ -20,7 +26,7 @@ export const list = query({
   args: { workspaceId: v.id("workspaces") },
   returns: v.array(areaDoc),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     return await ctx.db
       .query("areas")
       .withIndex("by_workspaceId_and_archived", (q) =>
@@ -34,7 +40,7 @@ export const listArchived = query({
   args: { workspaceId: v.id("workspaces") },
   returns: v.array(areaDoc),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     return await ctx.db
       .query("areas")
       .withIndex("by_workspaceId_and_archived", (q) =>
@@ -50,7 +56,7 @@ export const get = query({
   handler: async (ctx, args) => {
     const area = await ctx.db.get("areas", args.areaId);
     if (!area) return null;
-    await requireWorkspaceOwner(ctx, area.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, area.workspaceId))) return null;
     return area;
   },
 });
@@ -59,7 +65,8 @@ export const create = mutation({
   args: { workspaceId: v.id("workspaces"), ...areaFields },
   returns: v.id("areas"),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    const { workspace } = await requireWorkspaceAccess(ctx, args.workspaceId);
+    if (workspace.archived) throw new Error("Restore the Workspace first.");
     const existing = await ctx.db
       .query("areas")
       .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
@@ -91,7 +98,9 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const area = await ctx.db.get("areas", args.areaId);
     if (!area) throw new Error("Area not found.");
-    await requireWorkspaceOwner(ctx, area.workspaceId);
+    const { workspace } = await requireWorkspaceAccess(ctx, area.workspaceId);
+    if (workspace.archived || area.archived)
+      throw new Error("Restore the Area first.");
     if (area.updatedAt !== args.expectedUpdatedAt) {
       throw new Error("This Area changed elsewhere. Reopen it and try again.");
     }
@@ -170,6 +179,10 @@ export const remove = mutation({
       await ctx.db.delete("items", item._id);
     }
     await ctx.db.delete("areas", area._id);
+    if (items.length)
+      await ctx.scheduler.runAfter(0, internal.maintenance.deletedItems, {
+        itemIds: items.map((item) => item._id),
+      });
     return null;
   },
 });

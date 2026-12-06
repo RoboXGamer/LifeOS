@@ -1,13 +1,24 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import {
-  requireAreaOwner,
+  requireAreaAccess,
+  requireItemAccess,
   requireItemOwner,
   requireProfile,
   requireWorkspaceOwner,
+  requireWorkspaceAccess,
+  findWorkspaceAccess,
 } from "./lib/auth";
+import {
+  assignmentsFor,
+  recordActivity,
+  recordCompletion,
+  refreshSharedCompletion,
+} from "./lib/collaboration";
+import { queueAutomationEvent } from "./lib/automationEvents";
 import {
   cleanAmount,
   cleanDescription,
@@ -65,7 +76,7 @@ type ItemInput = {
 
 type DatabaseCtx = QueryCtx | MutationCtx;
 
-async function itemWithTags(ctx: DatabaseCtx, item: Doc<"items">) {
+export async function itemWithTags(ctx: DatabaseCtx, item: Doc<"items">) {
   const links = await ctx.db
     .query("itemTags")
     .withIndex("by_itemId", (q) => q.eq("itemId", item._id))
@@ -96,7 +107,7 @@ async function validateLocation(
 ) {
   if (!areaId) return;
   if (!type) throw new Error("Choose an Item type before assigning an Area.");
-  const { area } = await requireAreaOwner(ctx, areaId);
+  const { area } = await requireAreaAccess(ctx, areaId);
   if (area.workspaceId !== workspaceId || area.archived) {
     throw new Error("Area not found.");
   }
@@ -148,7 +159,7 @@ function normalizedFields(input: ItemInput) {
   };
 }
 
-async function setItemTags(
+export async function setItemTags(
   ctx: MutationCtx,
   itemId: Id<"items">,
   workspaceId: Id<"workspaces">,
@@ -222,15 +233,16 @@ async function family(ctx: DatabaseCtx, item: Doc<"items">) {
   return { root, children };
 }
 
-async function requireItemCapacity(
+export async function requireItemCapacity(
   ctx: MutationCtx,
   workspaceId: Id<"workspaces">,
+  count = 1,
 ) {
   const existing = await ctx.db
     .query("items")
     .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
     .take(501);
-  if (existing.length >= 500) {
+  if (existing.length + count > 500) {
     throw new Error("A Workspace can have at most 500 Items in V1.");
   }
 }
@@ -239,14 +251,15 @@ export const list = query({
   args: { workspaceId: v.id("workspaces") },
   returns: v.array(itemView),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    const access = await findWorkspaceAccess(ctx, args.workspaceId);
+    if (!access) return [];
     const [items, areaIds] = await Promise.all([
       ctx.db
         .query("items")
         .withIndex("by_workspaceId_and_archived", (q) =>
           q.eq("workspaceId", args.workspaceId).eq("archived", false),
         )
-        .take(300),
+        .take(access.workspace.shared ? 500 : 300),
       visibleAreaIds(ctx, args.workspaceId),
     ]);
     const visible = items.filter(
@@ -260,7 +273,7 @@ export const listArchived = query({
   args: { workspaceId: v.id("workspaces") },
   returns: v.array(itemView),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     const items = await ctx.db
       .query("items")
       .withIndex("by_workspaceId_and_archived", (q) =>
@@ -275,8 +288,13 @@ export const listByArea = query({
   args: { areaId: v.id("areas") },
   returns: v.array(itemView),
   handler: async (ctx, args) => {
-    const { area } = await requireAreaOwner(ctx, args.areaId);
-    if (area.archived) return [];
+    const area = await ctx.db.get("areas", args.areaId);
+    if (
+      !area ||
+      area.archived ||
+      !(await findWorkspaceAccess(ctx, area.workspaceId))
+    )
+      return [];
     const items = await ctx.db
       .query("items")
       .withIndex("by_areaId_and_archived", (q) =>
@@ -291,7 +309,7 @@ export const listToday = query({
   args: { workspaceId: v.id("workspaces"), date: v.string() },
   returns: v.array(itemView),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     const date = cleanDueDate(args.date);
     if (!date) return [];
     const [items, areaIds] = await Promise.all([
@@ -319,7 +337,7 @@ export const listUpcoming = query({
   },
   returns: v.array(itemView),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     const afterDate = cleanDueDate(args.afterDate);
     if (!afterDate) return [];
     const limit = Math.max(1, Math.min(Math.floor(args.limit ?? 150), 200));
@@ -350,8 +368,13 @@ export const listAreaRange = query({
   },
   returns: v.array(itemView),
   handler: async (ctx, args) => {
-    const { area } = await requireAreaOwner(ctx, args.areaId);
-    if (area.archived) return [];
+    const area = await ctx.db.get("areas", args.areaId);
+    if (
+      !area ||
+      area.archived ||
+      !(await findWorkspaceAccess(ctx, area.workspaceId))
+    )
+      return [];
     const fromDate = cleanDueDate(args.fromDate);
     const toDate = cleanDueDate(args.toDate);
     if (!fromDate || !toDate || fromDate > toDate) {
@@ -382,7 +405,7 @@ export const search = query({
   },
   returns: v.array(itemView),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     const searchTerm = args.searchTerm.trim();
     if (!searchTerm) return [];
     const limit = Math.max(1, Math.min(Math.floor(args.limit ?? 40), 60));
@@ -410,7 +433,7 @@ export const get = query({
   args: { itemId: v.id("items") },
   returns: itemView,
   handler: async (ctx, args) => {
-    const { item } = await requireItemOwner(ctx, args.itemId);
+    const { item } = await requireItemAccess(ctx, args.itemId);
     return await itemWithTags(ctx, item);
   },
 });
@@ -419,10 +442,12 @@ export const quickCapture = mutation({
   args: { workspaceId: v.id("workspaces"), title: v.string() },
   returns: v.id("items"),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    const { workspace } = await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (workspace.shared || workspace.archived)
+      throw new Error("Choose a private Workspace for quick capture.");
     await requireItemCapacity(ctx, args.workspaceId);
     const now = Date.now();
-    return await ctx.db.insert("items", {
+    const itemId = await ctx.db.insert("items", {
       workspaceId: args.workspaceId,
       title: cleanTitle(args.title),
       areaId: null,
@@ -431,6 +456,14 @@ export const quickCapture = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    await queueAutomationEvent(
+      ctx,
+      args.workspaceId,
+      "created",
+      `created:${itemId}`,
+      { itemId },
+    );
+    return itemId;
   },
 });
 
@@ -438,12 +471,22 @@ export const create = mutation({
   args: { workspaceId: v.id("workspaces"), ...itemInput },
   returns: v.id("items"),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    const { workspace, profile } = await requireWorkspaceAccess(
+      ctx,
+      args.workspaceId,
+    );
+    if (workspace.archived) throw new Error("Restore the Workspace first.");
+    if (
+      workspace.shared &&
+      (!args.type || args.type === "Expense" || args.type === "Income")
+    ) {
+      throw new Error("Choose Task, Note, or Event for shared Workspaces.");
+    }
     await requireItemCapacity(ctx, args.workspaceId);
     let areaId = args.areaId;
     let parentId = args.parentId;
     if (parentId) {
-      const { item: parent } = await requireItemOwner(ctx, parentId);
+      const { item: parent } = await requireItemAccess(ctx, parentId);
       if (
         parent.workspaceId !== args.workspaceId ||
         parent.parentId ||
@@ -464,8 +507,35 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
       ...fields,
+      status: workspace.shared && args.type === "Task" ? "Todo" : fields.status,
+      sharedCompletion:
+        workspace.shared && args.type === "Task" ? "all" : undefined,
+      completedAt:
+        !workspace.shared && fields.status === "Done" ? now : undefined,
     });
     await setItemTags(ctx, itemId, args.workspaceId, args.tags);
+    await queueAutomationEvent(
+      ctx,
+      workspace._id,
+      "created",
+      `created:${itemId}`,
+      { itemId },
+    );
+    if (!workspace.shared && fields.status === "Done")
+      await recordCompletion(
+        ctx,
+        { _id: itemId, workspaceId: workspace._id },
+        true,
+        now,
+      );
+    if (workspace.shared)
+      await recordActivity(
+        ctx,
+        workspace._id,
+        "Created item",
+        profile._id,
+        itemId,
+      );
     return itemId;
   },
 });
@@ -478,7 +548,28 @@ export const update = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { item } = await requireItemOwner(ctx, args.itemId);
+    const { item, workspace, profile } = await requireItemAccess(
+      ctx,
+      args.itemId,
+    );
+    if (workspace.archived || item.archived)
+      throw new Error("Restore the Item first.");
+    if (
+      workspace.shared &&
+      (!args.type || args.type === "Expense" || args.type === "Income")
+    ) {
+      throw new Error("Choose Task, Note, or Event for shared Workspaces.");
+    }
+    if (
+      workspace.shared &&
+      item.type === "Task" &&
+      args.type !== "Task" &&
+      (await assignmentsFor(ctx, item._id)).some(
+        (row) => row.state !== "waived",
+      )
+    ) {
+      throw new Error("Remove assignments before changing the Task type.");
+    }
     if (item.updatedAt !== args.expectedUpdatedAt) {
       throw new Error("This Item changed elsewhere. Reopen it and try again.");
     }
@@ -498,7 +589,7 @@ export const update = mutation({
       throw new Error("An Item with children cannot become a child.");
     }
     if (parentId) {
-      const { item: parent } = await requireItemOwner(ctx, parentId);
+      const { item: parent } = await requireItemAccess(ctx, parentId);
       if (
         parent._id === item._id ||
         parent.workspaceId !== item.workspaceId ||
@@ -512,11 +603,32 @@ export const update = mutation({
     await validateLocation(ctx, item.workspaceId, areaId, args.type);
     const now = Date.now();
     const fields = normalizedFields({ ...args, areaId, parentId });
+    const status =
+      workspace.shared && args.type === "Task"
+        ? (item.status ?? "Todo")
+        : fields.status;
+    const settled =
+      fields.financialState === "Spent" || fields.financialState === "Received";
+    const wasSettled =
+      item.financialState === "Spent" || item.financialState === "Received";
     await ctx.db.patch("items", item._id, {
       areaId,
       parentId,
       updatedAt: now,
       ...fields,
+      status,
+      completedAt:
+        status === "Done" || settled
+          ? (item.completedAt ??
+            (item.status === "Done" || wasSettled ? undefined : now))
+          : undefined,
+      sharedCompletion:
+        workspace.shared && args.type === "Task"
+          ? (item.sharedCompletion ?? "all")
+          : undefined,
+      ...(item.dueDate !== fields.dueDate
+        ? { startsAt: undefined, endsAt: undefined }
+        : {}),
     });
     if (!item.parentId && areaId !== item.areaId) {
       for (const child of currentFamily.children) {
@@ -524,6 +636,16 @@ export const update = mutation({
       }
     }
     await setItemTags(ctx, item._id, item.workspaceId, args.tags);
+    if (!workspace.shared && (status === "Done") !== (item.status === "Done"))
+      await recordCompletion(ctx, item, status === "Done", now);
+    if (workspace.shared)
+      await recordActivity(
+        ctx,
+        workspace._id,
+        item.dueDate !== fields.dueDate ? "Changed deadline" : "Updated item",
+        profile._id,
+        item._id,
+      );
     return null;
   },
 });
@@ -532,12 +654,50 @@ export const setTaskDone = mutation({
   args: { itemId: v.id("items"), done: v.boolean() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { item } = await requireItemOwner(ctx, args.itemId);
+    const { item, workspace, profile } = await requireItemAccess(
+      ctx,
+      args.itemId,
+    );
     if (item.type !== "Task") throw new Error("Only Tasks can be completed.");
+    if (workspace.shared) {
+      if (
+        workspace.archived ||
+        item.archived ||
+        (item.areaId && (await ctx.db.get("areas", item.areaId))?.archived)
+      ) {
+        throw new Error("Restore the Task first.");
+      }
+      const assigned = (await assignmentsFor(ctx, item._id)).find(
+        (row) =>
+          row.profileId === profile._id &&
+          (row.state === "pending" || row.state === "done"),
+      );
+      if (!assigned)
+        throw new Error("Only an assignee can complete their part.");
+      if (!args.done && item.status === "Done")
+        throw new Error("Reopen the shared Task from its assignments.");
+      if ((assigned.state === "done") === args.done) return null;
+      await ctx.db.patch("taskAssignments", assigned._id, {
+        state: args.done ? "done" : "pending",
+        completedAt: args.done ? Date.now() : undefined,
+      });
+      await refreshSharedCompletion(ctx, item);
+      await recordActivity(
+        ctx,
+        workspace._id,
+        args.done ? "Completed an assignment" : "Reopened an assignment",
+        profile._id,
+        item._id,
+      );
+      return null;
+    }
+    if ((item.status === "Done") === args.done) return null;
     await ctx.db.patch("items", item._id, {
       status: args.done ? "Done" : "Todo",
+      completedAt: args.done ? Date.now() : undefined,
       updatedAt: Date.now(),
     });
+    await recordCompletion(ctx, item, args.done, Date.now());
     return null;
   },
 });
@@ -615,6 +775,9 @@ export const remove = mutation({
       for (const link of links) await ctx.db.delete("itemTags", link._id);
       await ctx.db.delete("items", member._id);
     }
+    await ctx.scheduler.runAfter(0, internal.maintenance.deletedItems, {
+      itemIds: members.map((item) => item._id),
+    });
     return null;
   },
 });

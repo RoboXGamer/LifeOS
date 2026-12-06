@@ -17,7 +17,7 @@ export function WorkspaceMenu() {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     const name = new FormData(form).get("workspaceName")?.toString() ?? "";
-    model.createWorkspace(name);
+    model.createWorkspace(name, new FormData(form).get("shared") === "on");
     form.reset();
     setCreating(false);
   };
@@ -94,6 +94,9 @@ export function WorkspaceMenu() {
                   onClick={() => model.selectWorkspace(workspace.id)}
                 >
                   <strong>{workspace.name}</strong>
+                  <Show when={workspace.shared}>
+                    <small>Shared</small>
+                  </Show>
                   <Show when={workspace.id === model.state.activeWorkspaceId}>
                     <small>Active</small>
                   </Show>
@@ -121,6 +124,11 @@ export function WorkspaceMenu() {
                 required
               />
               <button type="submit">Create</button>
+              <Show when={profile() && !profile()?.isAnonymous}>
+                <label class="workspace-shared-option">
+                  <input type="checkbox" name="shared" /> Shared Workspace
+                </label>
+              </Show>
             </form>
           </Show>
 
@@ -154,6 +162,7 @@ export function WorkspaceMenu() {
             </button>
             <button
               type="button"
+              disabled={model.activeWorkspace()?.role !== "owner"}
               onClick={() => setRenaming((value) => !value)}
             >
               <Icon name="edit" size={16} />
@@ -162,7 +171,13 @@ export function WorkspaceMenu() {
             <button
               type="button"
               class="danger"
-              disabled={model.state.workspaces.length <= 1}
+              disabled={
+                model.activeWorkspace()?.role !== "owner" ||
+                (!model.activeWorkspace()?.shared &&
+                  model.state.workspaces.filter(
+                    (row) => !row.shared && row.role === "owner",
+                  ).length <= 1)
+              }
               onClick={() => {
                 const workspace = model.activeWorkspace();
                 if (workspace) model.archiveWorkspace(workspace.id);

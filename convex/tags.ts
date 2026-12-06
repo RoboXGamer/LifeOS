@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireWorkspaceOwner } from "./lib/auth";
+import { findWorkspaceAccess, requireWorkspaceOwner } from "./lib/auth";
 import { cleanTagName } from "./lib/validation";
 import { tagDoc } from "./lib/validators";
 
@@ -8,7 +8,7 @@ export const list = query({
   args: { workspaceId: v.id("workspaces") },
   returns: v.array(tagDoc),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     const tags = await ctx.db
       .query("tags")
       .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
@@ -29,7 +29,7 @@ export const listWithCounts = query({
     }),
   ),
   handler: async (ctx, args) => {
-    await requireWorkspaceOwner(ctx, args.workspaceId);
+    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
     const tags = await ctx.db
       .query("tags")
       .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))

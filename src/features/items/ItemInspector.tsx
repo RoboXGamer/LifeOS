@@ -21,6 +21,7 @@ import {
 } from "./context";
 import { useItemPanelRoute } from "./routing";
 import { itemIcon, itemStatusLabel, itemTypes, priorityLabel } from "./types";
+import { useWorkspaces } from "../workspaces/context";
 import "./ItemInspector.css";
 
 const statuses: ItemStatus[] = ["Todo", "In Progress", "Done"];
@@ -211,10 +212,14 @@ function ItemForm(props: {
 }) {
   const items = useItems();
   const initial = untrack(() => props.item?.());
+  const workspace = useWorkspaces();
+  const shared = () => workspace.activeWorkspace()?.shared === true;
   const contextualParent = () =>
     items.itemById(props.initialParentId()) ?? undefined;
   const [title, setTitle] = createSignal(initial?.title ?? "");
-  const [type, setType] = createSignal<ItemType | null>(initial?.type ?? null);
+  const [type, setType] = createSignal<ItemType | null>(
+    initial?.type ?? untrack(() => (shared() ? "Task" : null)),
+  );
   const initialAreaId = untrack(
     () =>
       initial?.areaId ??
@@ -351,8 +356,18 @@ function ItemForm(props: {
                 if (nextType === "Income") setFinancialState("Expected");
               }}
             >
-              <option value="">Unsorted</option>
-              <For each={itemTypes}>
+              <Show when={!shared()}>
+                <option value="">Unsorted</option>
+              </Show>
+              <For
+                each={
+                  shared()
+                    ? itemTypes.filter(
+                        (type) => type !== "Expense" && type !== "Income",
+                      )
+                    : itemTypes
+                }
+              >
                 {(itemType) => <option value={itemType}>{itemType}</option>}
               </For>
             </select>
@@ -367,7 +382,9 @@ function ItemForm(props: {
                 if (!nextAreaId) setParentId("");
               }}
             >
-              <option value="">Inbox</option>
+              <option value="">
+                {shared() ? "Unfiled shared Item" : "Inbox"}
+              </option>
               <For each={items.areas()}>
                 {(area) => <option value={area._id}>{area.name}</option>}
               </For>
@@ -383,21 +400,23 @@ function ItemForm(props: {
 
         <Show when={type() === "Task"}>
           <div class="item-form-grid">
-            <label>
-              <span>Status</span>
-              <select
-                value={status()}
-                onInput={(event) =>
-                  setStatus(event.currentTarget.value as ItemStatus)
-                }
-              >
-                <For each={statuses}>
-                  {(itemStatus) => (
-                    <option value={itemStatus}>{itemStatus}</option>
-                  )}
-                </For>
-              </select>
-            </label>
+            <Show when={!shared()}>
+              <label>
+                <span>Status</span>
+                <select
+                  value={status()}
+                  onInput={(event) =>
+                    setStatus(event.currentTarget.value as ItemStatus)
+                  }
+                >
+                  <For each={statuses}>
+                    {(itemStatus) => (
+                      <option value={itemStatus}>{itemStatus}</option>
+                    )}
+                  </For>
+                </select>
+              </label>
+            </Show>
             <label>
               <span>Priority</span>
               <select
@@ -532,6 +551,7 @@ function ItemViewPanel(props: {
   onEdit: () => void;
 }) {
   const items = useItems();
+  const workspace = useWorkspaces();
   const panel = useItemPanelRoute();
   const item = props.item;
   const area = () => items.areas().find((entry) => entry._id === item().areaId);
@@ -664,26 +684,44 @@ function ItemViewPanel(props: {
               Edit
             </button>
           </Show>
-          <button
-            type="button"
-            class={item().archived ? "restore-action" : "archive-action"}
-            onClick={async () => {
-              const archived = !item().archived;
-              const saved = await items.setArchived(item()._id, archived);
-              if (saved) {
-                panel.update(
-                  {
-                    item: item()._id,
-                    mode: archived ? "archived" : "view",
-                  },
-                  true,
-                );
-              }
-            }}
+          <Show
+            when={
+              workspace.activeWorkspace()?.shared &&
+              item().type === "Task" &&
+              !item().archived
+            }
           >
-            <Icon name={item().archived ? "sparkle" : "archive"} size={16} />
-            {item().archived ? "Restore" : "Archive"}
-          </button>
+            <a href={`/app/collaboration?task=${item()._id}`}>
+              Open assignments
+            </a>
+          </Show>
+          <Show when={workspace.activeWorkspace()?.shared && !item().archived}>
+            <a href={`/app/collaboration?discussion=${item()._id}`}>
+              Open discussion
+            </a>
+          </Show>
+          <Show when={workspace.activeWorkspace()?.role === "owner"}>
+            <button
+              type="button"
+              class={item().archived ? "restore-action" : "archive-action"}
+              onClick={async () => {
+                const archived = !item().archived;
+                const saved = await items.setArchived(item()._id, archived);
+                if (saved) {
+                  panel.update(
+                    {
+                      item: item()._id,
+                      mode: archived ? "archived" : "view",
+                    },
+                    true,
+                  );
+                }
+              }}
+            >
+              <Icon name={item().archived ? "sparkle" : "archive"} size={16} />
+              {item().archived ? "Restore" : "Archive"}
+            </button>
+          </Show>
         </footer>
       </div>
     </>

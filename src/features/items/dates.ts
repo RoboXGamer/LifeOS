@@ -10,6 +10,18 @@ export function dateFromKey(value: string): Date {
   return new Date(year, month - 1, day);
 }
 
+export function workspaceDateKey(timestamp: number, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(timestamp);
+  const part = (name: string) =>
+    parts.find((entry) => entry.type === name)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 export function longDateLabel(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     weekday: "long",

@@ -183,7 +183,7 @@ export function ItemProvider(props: ParentProps) {
     }
   });
 
-  const createItem = action(function* (input: ItemInput) {
+  const createPrivateItem = action(function* (input: ItemInput) {
     const workspaceId = activeWorkspaceId();
     if (!workspaceId || !input.title.trim()) return false;
     setError(null);
@@ -203,6 +203,21 @@ export function ItemProvider(props: ParentProps) {
       return false;
     }
   });
+
+  const createItem = async (input: ItemInput) => {
+    const workspace = workspaces.activeWorkspace();
+    if (!workspace || !input.title.trim()) return false;
+    if (!workspace.shared) return createPrivateItem(input);
+    // Shared Items need their server ID before they can be assigned or discussed.
+    setError(null);
+    try {
+      await createItemMutation({ workspaceId: workspace.id, ...input });
+      return true;
+    } catch (reason) {
+      recordFailure(reason);
+      return false;
+    }
+  };
 
   const updateItem = action(function* (itemId: Id<"items">, input: ItemInput) {
     setError(null);
@@ -259,13 +274,14 @@ export function ItemProvider(props: ParentProps) {
 
   const setTaskDone = action(function* (itemId: Id<"items">, done: boolean) {
     setError(null);
-    setActiveItems((draft) => {
-      const item = draft.find((entry) => entry._id === itemId);
-      if (item) {
-        item.status = done ? "Done" : "Todo";
-        item.updatedAt = Date.now();
-      }
-    });
+    if (!workspaces.activeWorkspace()?.shared)
+      setActiveItems((draft) => {
+        const item = draft.find((entry) => entry._id === itemId);
+        if (item) {
+          item.status = done ? "Done" : "Todo";
+          item.updatedAt = Date.now();
+        }
+      });
     try {
       yield setTaskDoneMutation({ itemId, done });
       return true;
@@ -330,7 +346,7 @@ export function ItemProvider(props: ParentProps) {
     archivedItems,
     areas: () => areaSource() ?? [],
     tags: () => tagSource() ?? [],
-    profile: () => profileSource(),
+    profile: () => profileSource() ?? undefined,
     error,
     clearError: () => setError(null),
     inboxItems: () =>
