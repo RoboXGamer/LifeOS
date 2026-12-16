@@ -9,7 +9,7 @@ import {
 import { api } from "../../convex/_generated/api";
 import { createQuery } from "../convex";
 import { Icon } from "../Icon";
-import { Button } from "../components/ui";
+import { Badge, Button } from "../components/ui";
 import { useItems, type ItemView } from "../features/items/context";
 import {
   compactDateLabel,
@@ -106,10 +106,7 @@ export default function Agenda() {
           when={row().type === "Task"}
           fallback={
             <span class="ag-symbol">
-              <Icon
-                name={row().type === "Note" ? "bulb" : itemIcon(row().type)}
-                size={23}
-              />
+              <Icon name={itemIcon(row().type)} size={18} />
             </span>
           }
         >
@@ -130,13 +127,15 @@ export default function Agenda() {
             <Show when={row().startsAt && (!props.timeline || row().endsAt)}>
               <small>
                 {clock.format(row().startsAt)}
-                {row().endsAt ? " – " + clock.format(row().endsAt) : ""}
+                {row().endsAt ? " - " + clock.format(row().endsAt) : ""}
               </small>
             </Show>
             <strong>{row().title}</strong>
             <Show when={row().tags.length}>
               <span class="ag-tags">
-                <For each={row().tags}>{(tag) => <span>#{tag}</span>}</For>
+                <For each={row().tags}>
+                  {(tag) => <Badge tone="brand">#{tag}</Badge>}
+                </For>
               </span>
             </Show>
           </span>
@@ -156,11 +155,10 @@ export default function Agenda() {
   function Heading(props: { date: string }) {
     return (
       <h3>
-        <Icon name="calendar" size={23} />
         <span>
           {label(props.date)}
           <span>
-            {label(props.date) ? " · " : ""}
+            {label(props.date) ? " / " : ""}
             {compactDateLabel(props.date)}
           </span>
         </span>
@@ -172,15 +170,16 @@ export default function Agenda() {
       <header>
         <h2>Agenda</h2>
         <Button variant="secondary" onClick={() => showFilters(!filters())}>
-          <Icon name="filter" size={18} />
-          Filters{kind() !== "All" || hideDone() ? " ·" : ""}
+          <Icon name="filter" size={16} />
+          Filters{kind() !== "All" || hideDone() ? " (active)" : ""}
         </Button>
         <Button
           variant="primary"
           aria-label="Add item for selected date"
           onClick={() => panel.createItem({ date: selected() })}
         >
-          <Icon name="plus" size={18} />
+          <Icon name="plus" size={16} />
+          New Item
         </Button>
       </header>
       <Show when={filters()}>
@@ -223,7 +222,7 @@ export default function Agenda() {
           <Show when={groups().late.length > 0}>
             <section>
               <h3>
-                <i>!</i> Overdue <b>{groups().late.length}</b>
+                Overdue <Badge tone="danger">{groups().late.length}</Badge>
               </h3>
               <div class="ag-grid">
                 <For each={groups().late} keyed={(r) => r._id}>
@@ -246,16 +245,19 @@ export default function Agenda() {
               each={focused()}
               keyed={(r) => r._id}
               fallback={
-                <button
-                  class="ag-empty"
-                  onClick={() => panel.createItem({ date: selected() })}
-                >
-                  <Icon name="plus" size={18} />
-                  {kind() !== "All" || hideDone()
-                    ? "No matching items"
-                    : "Nothing scheduled"}{" "}
-                  · Add item
-                </button>
+                <div class="ag-empty">
+                  <p>
+                    {kind() !== "All" || hideDone()
+                      ? "No items match these filters."
+                      : "Nothing scheduled for this day."}
+                  </p>
+                  <Button
+                    onClick={() => panel.createItem({ date: selected() })}
+                  >
+                    <Icon name="plus" size={16} />
+                    Add item
+                  </Button>
+                </div>
               }
             >
               {(r) => (
