@@ -97,29 +97,20 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.inbox-panel > header > div {
+.inbox-title-row {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
 }
 
-.inbox-panel > header > div > span {
-  width: 39px;
-  height: 39px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-md);
+.inbox-count {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
   color: var(--color-purple);
   background: color-mix(in srgb, var(--color-purple) 10%, white);
-}
-
-.inbox-panel header small {
-  display: block;
-  color: var(--color-purple);
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 0.59rem;
+  text-align: center;
 }
 
 .inbox-panel header h2 {
@@ -162,35 +153,13 @@
   margin: 10px 14px 0;
 }
 
-.inbox-list-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px 7px;
-  color: hsl(225 13% 45%);
-  font-size: 0.64rem;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.inbox-list-heading strong {
-  min-width: 22px;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-  color: var(--color-purple);
-  background: color-mix(in srgb, var(--color-purple) 10%, white);
-  font-size: 0.59rem;
-  text-align: center;
-}
-
 .inbox-list {
   min-height: 0;
   display: grid;
   align-content: start;
   gap: 5px;
   flex: 1;
-  padding: 0 10px 12px;
+  padding: 6px 10px 12px;
   overflow-y: auto;
 }
 
@@ -314,6 +283,26 @@
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-sm);
+}
+
+/* Empty add row: plus centered in the row, no icon tile */
+.inbox-add:not(.inbox-add--filled) {
+  position: relative;
+}
+
+.inbox-add:not(.inbox-add--filled) > span {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  pointer-events: none;
+}
+
+.inbox-add:not(.inbox-add--filled) input {
+  grid-column: 1 / -1;
 }
 
 .inbox-account-prompt {

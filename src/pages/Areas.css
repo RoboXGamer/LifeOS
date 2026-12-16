@@ -295,8 +295,6 @@
     var(--color-purple) 55%,
     var(--color-border)
   );
-  outline: 3px solid color-mix(in srgb, var(--color-purple) 18%, transparent);
-  outline-offset: 3px;
 }
 
 .area-inline-create input {

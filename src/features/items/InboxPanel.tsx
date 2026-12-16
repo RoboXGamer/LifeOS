@@ -157,14 +157,14 @@ export function InboxPanel(props: {
         }}
       >
         <header>
-          <div>
-            <span>
-              <Icon name="inbox" size={19} />
-            </span>
-            <div>
-              <small>Quick capture</small>
-              <h2>Inbox</h2>
-            </div>
+          <div class="inbox-title-row">
+            <h2>Inbox</h2>
+            <strong
+              class="inbox-count"
+              aria-label={`${inboxItems().length} unsorted items`}
+            >
+              {inboxItems().length}
+            </strong>
           </div>
           <IconButton label="Close Inbox" onClick={() => props.onClose()}>
             <Icon name="close" size={18} />
@@ -250,10 +250,6 @@ export function InboxPanel(props: {
           )}
         </Show>
 
-        <div class="inbox-list-heading">
-          <span>Unsorted</span>
-          <strong>{inboxItems().length}</strong>
-        </div>
         <div class="inbox-list">
           <For each={inboxItems()} keyed={(item) => item._id}>
             {(item) => (
