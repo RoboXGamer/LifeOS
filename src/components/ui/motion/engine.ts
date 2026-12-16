@@ -1,152 +1,265 @@
-import gsap from "gsap";
+﻿import gsap from "gsap";
 import { Flip } from "gsap/Flip";
 import { CustomEase } from "gsap/CustomEase";
-import { getMotionPolicy, prefersReducedMotion } from "./policy";
+import { getMotionPolicy, motionLimits, prefersReducedMotion } from "./policy";
 
-/**
- * The only GSAP import/registration point. Components request named
- * presets from here — they never call raw engine APIs or hardcode
- * their own easing curves; all values come from tokens via policy.
- */
 gsap.registerPlugin(Flip, CustomEase);
-
-const easeCache = new Map<string, ReturnType<typeof CustomEase.create>>();
-
-function easeFor(points: [number, number, number, number]) {
+const eases = new Map<string, ReturnType<typeof CustomEase.create>>();
+function ease(points: [number, number, number, number]) {
   const key = points.join(",");
-  const cached = easeCache.get(key);
-  if (cached) return cached;
-  const [a, b, c, d] = points;
-  const ease = CustomEase.create(
-    `lifeos-${key.replace(/[^0-9a-z]/gi, "-")}`,
-    `M0,0 C${a},${b} ${c},${d} 1,1`,
+  if (!eases.has(key)) eases.set(key, CustomEase.create("", points.join(",")));
+  return eases.get(key)!;
+}
+
+export interface MotionHandle {
+  finish: () => void;
+  cancel: () => void;
+  interrupt: () => void;
+}
+const active = new Set<MotionHandle>();
+export function settleMotion() {
+  for (const handle of [...active]) handle.finish();
+}
+
+/** Read-only diagnostics used by browser regression and performance checks. */
+export function motionDiagnostics() {
+  return {
+    active: active.size,
+    tweens: gsap.globalTimeline.getChildren(true, true, false).map((tween) => ({
+      properties: Object.keys(tween.vars),
+      active: tween.isActive(),
+    })),
+  };
+}
+
+/** One media scope per mounted app, never one listener per row. */
+export function mountMotionEnvironment() {
+  const media = gsap.matchMedia();
+  media.add(
+    {
+      reduce: "(prefers-reduced-motion: reduce)",
+      desktop: "(min-width: 681px)",
+      all: "all",
+    },
+    () => {
+      if (prefersReducedMotion()) settleMotion();
+      return () => settleMotion();
+    },
   );
-  easeCache.set(key, ease);
-  return ease;
+  const changed = () => settleMotion();
+  document.addEventListener("visibilitychange", changed);
+  window.addEventListener("lifeos-motion-change", changed);
+  return () => {
+    media.revert();
+    settleMotion();
+    document.removeEventListener("visibilitychange", changed);
+    window.removeEventListener("lifeos-motion-change", changed);
+  };
 }
 
-function isVisible(element: Element): boolean {
-  const html = element as HTMLElement;
-  return html.offsetParent !== null || html.getClientRects().length > 0;
+function owned(
+  targets: Element[],
+  build: (done: () => void) => gsap.core.Animation,
+  done?: () => void,
+): MotionHandle {
+  let animation: gsap.core.Animation | undefined;
+  let ended = false;
+  const context = gsap.context(() => {});
+  const clear = () => {
+    gsap.set(targets, { clearProps: "transform,opacity" });
+  };
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    animation?.kill();
+    clear();
+    active.delete(handle);
+    done?.();
+  };
+  const handle: MotionHandle = {
+    finish,
+    interrupt() {
+      if (ended) return;
+      ended = true;
+      animation?.kill();
+      active.delete(handle);
+    },
+    cancel() {
+      if (ended) return;
+      ended = true;
+      animation?.kill();
+      context.revert();
+      clear();
+      active.delete(handle);
+    },
+  };
+  active.add(handle);
+  context.add(() => {
+    animation = build(finish);
+  });
+  if (prefersReducedMotion() || document.hidden) finish();
+  return handle;
 }
 
-/**
- * Enter animation for a cohort of rows/cards: first five visible items
- * stagger (20ms step, 80ms cap), the rest enter together. Rows use
- * translation only (no scale) to keep text crisp; cards may opt into
- * the token scale. No-op under reduced motion.
- */
-export function animateEnter(
+/** In-viewport work only, bounded to one cohort. No scale on text rows. */
+export function visibleElements(
   targets: Iterable<Element>,
-  options?: { scale?: boolean },
-) {
-  if (prefersReducedMotion()) return;
-  const policy = getMotionPolicy();
-  const visible = [...targets].filter(isVisible);
-  visible.forEach((element, index) => {
-    const staggerIndex = Math.min(index, 4);
-    const delay = Math.min(
-      staggerIndex * policy.staggerStep,
-      policy.staggerCap,
-    );
-    gsap.fromTo(
-      element,
-      {
-        opacity: 0,
-        y: policy.distanceEnter,
-        ...(options?.scale ? { scale: policy.scaleEnter } : {}),
-      },
-      {
-        opacity: 1,
-        y: 0,
-        ...(options?.scale ? { scale: 1 } : {}),
-        duration: policy.enter,
-        delay,
-        ease: easeFor(policy.easeEnter),
-        overwrite: "auto",
-        clearProps: "transform,opacity",
-      },
+  root?: Element,
+): Element[] {
+  const clip = { top: 0, bottom: innerHeight, left: 0, right: innerWidth };
+  let ancestor = root;
+  while (ancestor) {
+    const style = getComputedStyle(ancestor);
+    if (
+      ancestor === root ||
+      /(auto|scroll|hidden|clip)/.test(
+        style.overflow + style.overflowY + style.overflowX,
+      )
+    ) {
+      const rect = ancestor.getBoundingClientRect();
+      clip.top = Math.max(clip.top, rect.top);
+      clip.bottom = Math.min(clip.bottom, rect.bottom);
+      clip.left = Math.max(clip.left, rect.left);
+      clip.right = Math.min(clip.right, rect.right);
+    }
+    ancestor = ancestor.parentElement ?? undefined;
+  }
+  return [...targets].filter((el) => {
+    if (!el.isConnected || el.closest("[inert], [hidden]")) return false;
+    const r = el.getBoundingClientRect();
+    return (
+      r.width > 0 &&
+      r.height > 0 &&
+      r.bottom > clip.top &&
+      r.top < clip.bottom &&
+      r.right > clip.left &&
+      r.left < clip.right
     );
   });
 }
-
-/** Panel entrance (slide + fade). No-op under reduced motion. */
+export function animateEnter(
+  targets: Iterable<Element>,
+  options?: { scale?: boolean; stagger?: boolean; fadeOnly?: boolean },
+) {
+  if (prefersReducedMotion() || document.hidden) return;
+  const rows = visibleElements(targets).slice(0, motionLimits.visibleRows);
+  if (!rows.length) return;
+  const p = getMotionPolicy();
+  return owned(rows, (done) => {
+    const timeline = gsap.timeline({ onComplete: done });
+    rows.forEach((row, i) => {
+      timeline.fromTo(
+        row,
+        {
+          opacity: 0,
+          y: options?.fadeOnly ? 0 : p.distanceEnter,
+          ...(options?.scale ? { scale: p.scaleEnter } : {}),
+        },
+        {
+          opacity: 1,
+          y: 0,
+          ...(options?.scale ? { scale: 1 } : {}),
+          duration: options?.fadeOnly ? p.feedback : p.enter,
+          ease: ease(p.easeEnter),
+          overwrite: "auto",
+        },
+        options?.stagger === false
+          ? 0
+          : Math.min(
+              Math.min(i, motionLimits.staggerRows - 1) * p.staggerStep,
+              p.staggerCap,
+            ),
+      );
+    });
+    return timeline;
+  });
+}
 export function animatePanelIn(
   element: Element | null | undefined,
   options?: { x?: number; y?: number },
+  resume = false,
 ) {
-  if (!element || prefersReducedMotion()) return;
-  const policy = getMotionPolicy();
-  gsap.fromTo(
-    element,
-    {
-      opacity: 0,
-      x: options?.x ?? 0,
-      y: options?.y ?? policy.distancePanel,
-    },
-    {
-      opacity: 1,
-      x: 0,
-      y: 0,
-      duration: policy.panel,
-      ease: easeFor(policy.easeEnter),
-      overwrite: "auto",
-      clearProps: "transform,opacity",
-    },
+  if (!element || prefersReducedMotion() || document.hidden) return;
+  (element as HTMLElement).dataset.motionEnteredAt = String(performance.now());
+  const p = getMotionPolicy();
+  return owned([element], (done) =>
+    resume
+      ? gsap.to(element, {
+          opacity: 1,
+          x: 0,
+          y: 0,
+          duration: p.panel,
+          ease: ease(p.easeEnter),
+          overwrite: "auto",
+          onComplete: done,
+        })
+      : gsap.fromTo(
+          element,
+          { opacity: 0, x: options?.x ?? p.distancePanel, y: options?.y ?? 0 },
+          {
+            opacity: 1,
+            x: 0,
+            y: 0,
+            duration: p.panel,
+            ease: ease(p.easeEnter),
+            overwrite: "auto",
+            onComplete: done,
+          },
+        ),
   );
 }
-
-/** Panel exit (short, decorative). Always settles via onDone. */
 export function animatePanelOut(
   element: Element | null | undefined,
-  onDone?: () => void,
+  done?: () => void,
   options?: { x?: number; y?: number },
 ) {
-  if (!element || prefersReducedMotion()) {
-    onDone?.();
+  if (!element || prefersReducedMotion() || document.hidden) {
+    done?.();
     return;
   }
-  const policy = getMotionPolicy();
-  gsap.to(element, {
-    opacity: 0,
-    x: options?.x ?? 0,
-    y: options?.y ?? -policy.distanceEnter,
-    duration: policy.exit,
-    ease: easeFor(policy.easeExit),
-    overwrite: "auto",
-    onComplete: () => {
-      gsap.set(element, { clearProps: "transform,opacity" });
-      onDone?.();
-    },
-  });
+  const p = getMotionPolicy();
+  return owned(
+    [element],
+    (complete) =>
+      gsap.to(element, {
+        opacity: 0,
+        x: options?.x ?? p.distancePanel,
+        y: options?.y ?? 0,
+        duration: p.exit,
+        ease: ease(p.easeExit),
+        overwrite: "auto",
+        onComplete: complete,
+      }),
+    done,
+  );
 }
-
-/** Scoped GSAP context for a component subtree; revert on cleanup. */
 export function motionScope(
   scope: Element | null | undefined,
   func: () => void,
-): () => void {
+) {
   const context = gsap.context(func, scope ?? undefined);
   return () => context.revert();
 }
-
-/**
- * FLIP helpers with the plan's mandatory settings: scale:true (no
- * width/height resizing) and prune:true (unchanged targets omitted),
- * so movement stays translation-only and text never stretches.
- */
 export function captureFlip(targets: ArrayLike<Element>) {
   return Flip.getState(targets);
 }
-
-export function playFlip(state: Parameters<typeof Flip.from>[0]) {
-  if (prefersReducedMotion()) return;
-  const policy = getMotionPolicy();
-  Flip.from(state, {
-    scale: true,
-    prune: true,
-    duration: policy.move,
-    ease: easeFor(policy.easeMove),
-    absolute: false,
-  });
+export function playFlip(
+  state: Parameters<typeof Flip.from>[0],
+  targets?: Element[],
+) {
+  if (prefersReducedMotion() || document.hidden) return;
+  const p = getMotionPolicy();
+  const rows = targets ?? (state as { targets: Element[] }).targets;
+  if (!rows.length) return;
+  return owned(rows, (done) =>
+    Flip.from(state, {
+      targets: rows,
+      scale: true,
+      prune: true,
+      absolute: false,
+      duration: p.move,
+      ease: ease(p.easeMove),
+      onComplete: done,
+    }),
+  );
 }

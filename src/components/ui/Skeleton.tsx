@@ -14,13 +14,15 @@ export function Skeleton(props: {
   count?: number;
   class?: string;
   label?: string;
+  decorative?: boolean;
 }) {
   return (
     <div
       class={`ui-skeleton-region ${props.class ?? ""}`}
-      role="status"
-      aria-label={props.label ?? "Loading"}
-      aria-busy="true"
+      role={props.decorative ? undefined : "status"}
+      aria-label={props.decorative ? undefined : (props.label ?? "Loading")}
+      aria-busy={props.decorative ? undefined : "true"}
+      aria-hidden={props.decorative ? "true" : undefined}
     >
       <For each={Array.from({ length: props.count ?? 1 })}>
         {() => (

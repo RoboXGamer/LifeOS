@@ -5,6 +5,8 @@ import { toError } from "../../convex";
 import { Icon, type IconName } from "../../Icon";
 import { Modal } from "../../components/ui";
 
+import { createFeedbackRef } from "../../components/ui/motion/feedback";
+
 export type Team = NonNullable<
   FunctionReturnType<typeof api.collaboration.overview>
 >;
@@ -48,6 +50,7 @@ export function useOperation() {
 export function Feedback(props: {
   operations: ReturnType<typeof useOperation>;
 }) {
+  const feedbackRef = createFeedbackRef();
   return (
     <>
       <Show when={props.operations.error()}>
@@ -56,7 +59,7 @@ export function Feedback(props: {
         </p>
       </Show>
       <Show when={props.operations.notice()}>
-        <p class="collab-notice" role="status">
+        <p ref={feedbackRef} class="collab-notice" role="status">
           {props.operations.notice()}
         </p>
       </Show>

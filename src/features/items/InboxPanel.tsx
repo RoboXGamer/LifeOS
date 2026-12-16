@@ -2,7 +2,12 @@ import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
-import { IconButton, Notice, animatePanelIn } from "../../components/ui";
+import {
+  IconButton,
+  Notice,
+  LoadingRegion,
+  Skeleton,
+} from "../../components/ui";
 import { createConnectionState, createQuery } from "../../convex";
 import { useWorkspaces } from "../workspaces/context";
 import { useItems, type ItemView } from "./context";
@@ -107,13 +112,6 @@ export function InboxPanel(props: {
     }
   };
   let captureInput!: HTMLInputElement;
-  let panelElement!: HTMLElement;
-  createEffect(
-    () => props.open,
-    (open) => {
-      if (open) animatePanelIn(panelElement, { x: -18 });
-    },
-  );
 
   onSettled(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -151,9 +149,6 @@ export function InboxPanel(props: {
       }}
     >
       <aside
-        ref={(element) => {
-          panelElement = element;
-        }}
         class="inbox-panel"
         role={
           props.open ? (props.docked ? "complementary" : "dialog") : undefined
@@ -260,56 +255,61 @@ export function InboxPanel(props: {
           )}
         </Show>
 
-        <div class="inbox-list">
-          <For each={inboxItems()} keyed={(item) => item._id}>
-            {(item) => (
-              <button
-                type="button"
-                class="inbox-item"
-                disabled={opening() || item()._id.startsWith("temp-")}
-                draggable={
-                  inPersonalWorkspace() && !item()._id.startsWith("temp-")
-                    ? "true"
-                    : "false"
-                }
-                title={
-                  inPersonalWorkspace()
-                    ? undefined
-                    : `Open in ${destination()?.name ?? "personal workspace"}`
-                }
-                onDragStart={(event) => {
-                  if (!inPersonalWorkspace()) {
-                    event.preventDefault();
-                    return;
+        <LoadingRegion
+          ready={inPersonalWorkspace() ? items.ready() : personalItems.ready()}
+          fallback={<Skeleton decorative variant="row" count={3} />}
+        >
+          <div class="inbox-list">
+            <For each={inboxItems()} keyed={items.key}>
+              {(item) => (
+                <button
+                  type="button"
+                  data-motion-key={items.key(item())}
+                  class="inbox-item"
+                  disabled={opening() || item()._id.startsWith("temp-")}
+                  draggable={
+                    inPersonalWorkspace() && !item()._id.startsWith("temp-")
+                      ? "true"
+                      : "false"
                   }
-                  setDragging(true);
-                  event.dataTransfer?.setData(
-                    "application/x-lifeos-item",
-                    item()._id,
-                  );
-                  if (event.dataTransfer)
-                    event.dataTransfer.effectAllowed = "move";
-                }}
-                onDragEnd={() => setDragging(false)}
-                onClick={() => void openItem(item())}
-              >
-                <span>
-                  <Icon name={itemIcon(item().type)} size={17} />
-                </span>
-                <div>
-                  <strong>{item().title}</strong>
-                  <small>
-                    {item().type
-                      ? `${item().type} · ready to organize`
-                      : "Unsorted · choose a type when ready"}
-                  </small>
-                </div>
-                <Icon name="chevronRight" size={16} />
-              </button>
-            )}
-          </For>
-        </div>
-
+                  title={
+                    inPersonalWorkspace()
+                      ? undefined
+                      : `Open in ${destination()?.name ?? "personal workspace"}`
+                  }
+                  onDragStart={(event) => {
+                    if (!inPersonalWorkspace()) {
+                      event.preventDefault();
+                      return;
+                    }
+                    setDragging(true);
+                    event.dataTransfer?.setData(
+                      "application/x-lifeos-item",
+                      item()._id,
+                    );
+                    if (event.dataTransfer)
+                      event.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => setDragging(false)}
+                  onClick={() => void openItem(item())}
+                >
+                  <span>
+                    <Icon name={itemIcon(item().type)} size={17} />
+                  </span>
+                  <div>
+                    <strong>{item().title}</strong>
+                    <small>
+                      {item().type
+                        ? `${item().type} · ready to organize`
+                        : "Unsorted · choose a type when ready"}
+                    </small>
+                  </div>
+                  <Icon name="chevronRight" size={16} />
+                </button>
+              )}
+            </For>
+          </div>
+        </LoadingRegion>
         <Show when={items.profile()?.isAnonymous && inboxItems().length >= 3}>
           <div class="inbox-account-prompt">
             <span>

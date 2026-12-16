@@ -14,3 +14,8 @@ export {
   captureFlip,
   playFlip,
 } from "./motion/engine";
+
+export { PendingRegion } from "./PendingRegion";
+export { RetainedShow } from "./RetainedShow";
+export { createPresence, createRetained } from "./motion/presence";
+export { setMotionMode, refreshMotionPolicy } from "./motion/policy";

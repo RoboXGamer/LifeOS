@@ -1,3 +1,4 @@
+import { RetainedShow } from "../../components/ui";
 import { createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -94,6 +95,7 @@ export function WorkspaceNotes(props: { workspaceId: Id<"workspaces"> }) {
       >
         {(item) => (
           <button
+            data-motion-key={item()._id}
             type="button"
             class="space-directory-row space-note-row"
             onClick={() => panel.openItem(item()._id)}
@@ -116,7 +118,7 @@ export function WorkspaceNotes(props: { workspaceId: Id<"workspaces"> }) {
           </button>
         )}
       </For>
-      <Show when={composing()}>
+      <RetainedShow when={composing()}>
         <WorkspaceDialog
           title="New note"
           pending={operations.pending()}
@@ -219,7 +221,7 @@ export function WorkspaceNotes(props: { workspaceId: Id<"workspaces"> }) {
             </footer>
           </form>
         </WorkspaceDialog>
-      </Show>
+      </RetainedShow>
     </section>
   );
 }
@@ -241,10 +243,8 @@ export function ItemFiles(props: {
         item._id === (props.itemId ?? selected()) &&
         item.workspaceId === props.workspaceId,
     );
-  const rows = createQuery(
-    api.team.comments,
-    () => (selectedItem() ? { itemId: selectedItem()!._id } : "skip"),
-    { initialValue: [] },
+  const rows = createQuery(api.team.comments, () =>
+    selectedItem() ? { itemId: selectedItem()!._id } : "skip",
   );
   const comment = createMutation(api.team.comment);
   const download = (commentId: Id<"workspaceComments">) =>
@@ -318,7 +318,7 @@ export function ItemFiles(props: {
               }
             >
               {(entry) => (
-                <article class="space-comment">
+                <article data-motion-key={entry()._id} class="space-comment">
                   <MemberAvatar name={entry().name} size="small" />
                   <div>
                     <strong>{entry().name}</strong>{" "}
@@ -485,11 +485,9 @@ export function FocusSessions(props: {
   const schedule = useOperation();
   const [composing, setComposing] = createSignal(false);
   const now = useClock(1000);
-  const sessions = createQuery(
-    api.team.sessions,
-    () => ({ workspaceId: props.workspaceId }),
-    { initialValue: [] },
-  );
+  const sessions = createQuery(api.team.sessions, () => ({
+    workspaceId: props.workspaceId,
+  }));
   const create = createMutation(api.team.createSession);
   const participation = createMutation(api.team.participation);
   const name = (id: Id<"profiles">) =>
@@ -536,7 +534,7 @@ export function FocusSessions(props: {
               }),
             );
           return (
-            <div class="collab-row">
+            <div data-motion-key={session()._id} class="collab-row">
               <div>
                 <strong>{session().title}</strong>{" "}
                 <small>
@@ -618,7 +616,7 @@ export function FocusSessions(props: {
           );
         }}
       </For>
-      <Show when={composing()}>
+      <RetainedShow when={composing()}>
         <WorkspaceDialog
           title="Schedule a focus session"
           onClose={() => setComposing(false)}
@@ -722,7 +720,7 @@ export function FocusSessions(props: {
             </footer>
           </form>
         </WorkspaceDialog>
-      </Show>
+      </RetainedShow>
     </section>
   );
 }

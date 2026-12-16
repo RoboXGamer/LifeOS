@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon } from "../../Icon";
 import { Badge } from "../../components/ui";
-import type { ItemView } from "./context";
+import { useItems, type ItemView } from "./context";
 import {
   dueDateLabel,
   itemIcon,
@@ -33,10 +33,12 @@ export function ItemTableRow(props: {
   onOpen: (itemId: Id<"items">) => void;
   onToggleTask: (itemId: Id<"items">, done: boolean) => void;
 }) {
+  const items = useItems();
   const status = () => itemStatusLabel(props.item);
 
   return (
     <div
+      data-motion-key={items.key(props.item)}
       class={["area-table-row", { "is-child": !!props.isChild }]}
       role="button"
       tabindex={0}

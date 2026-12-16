@@ -172,11 +172,14 @@ export default function AreaDetail() {
               }
             >
               <div class="area-product-list">
-                <For each={topLevelItems()} keyed={(item) => item._id}>
+                <For each={topLevelItems()} keyed={items.key}>
                   {(item) => {
                     const children = () => items.childrenOf(item()._id);
                     return (
-                      <section class="area-family">
+                      <section
+                        data-motion-key={items.key(item())}
+                        class="area-family"
+                      >
                         <ItemTableRow
                           item={item()}
                           childCount={children().length}
@@ -187,7 +190,7 @@ export default function AreaDetail() {
                         />
                         <Show when={expanded().has(item()._id)}>
                           <div class="area-children">
-                            <For each={children()} keyed={(child) => child._id}>
+                            <For each={children()} keyed={items.key}>
                               {(child) => (
                                 <ItemTableRow
                                   item={child()}

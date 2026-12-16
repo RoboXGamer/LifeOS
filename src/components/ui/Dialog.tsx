@@ -1,7 +1,26 @@
 import { Show, type Element as SolidElement, type ParentProps } from "solid-js";
-import { Dialog } from "@kobalte/core/dialog";
-import { AlertDialog } from "@kobalte/core/alert-dialog";
+import {
+  Root as DialogRoot,
+  Portal as DialogPortal,
+  Content as DialogContent,
+  Overlay as DialogOverlay,
+  Title as DialogTitle,
+  Description as DialogDescription,
+  CloseButton as DialogCloseButton,
+} from "@kobalte/core/dialog";
+import {
+  Root as AlertDialogRoot,
+  Portal as AlertDialogPortal,
+  Content as AlertDialogContent,
+  Overlay as AlertDialogOverlay,
+  Title as AlertDialogTitle,
+  Description as AlertDialogDescription,
+} from "@kobalte/core/alert-dialog";
 import { Icon, type IconName } from "../../Icon";
+import { useRetainedOpen } from "./RetainedShow";
+import { createMotionRef } from "./motion/ref";
+import { PendingRegion } from "./PendingRegion";
+import { Loading } from "solid-js";
 import "./ui.css";
 import "./motion/motion.css";
 
@@ -26,6 +45,9 @@ export function Modal(
     class?: string;
   }>,
 ) {
+  const retainedOpen = useRetainedOpen();
+  const open = () => props.open && retainedOpen();
+  const motionRef = createMotionRef();
   const overlayClass = () =>
     `ui-dialog-overlay ${props.docked ? "ui-dialog-overlay--docked" : ""}`;
   const contentClass = () =>
@@ -37,20 +59,22 @@ export function Modal(
     <Show
       when={props.alert}
       fallback={
-        <Dialog
-          open={props.open}
+        <DialogRoot
+          open={open()}
           onOpenChange={(open: boolean) => props.onOpenChange(open)}
           modal
         >
-          <Dialog.Portal mount={props.mount}>
-            <Dialog.Overlay class={overlayClass()} />
-            <Dialog.Content class={contentClass()}>
+          <DialogPortal mount={props.mount}>
+            <DialogOverlay class={overlayClass()} />
+            <DialogContent
+              ref={motionRef}
+              class={contentClass()}
+              inert={!open()}
+            >
               <Show
                 when={header()}
                 fallback={
-                  <Dialog.Title class={titleClass()}>
-                    {props.title}
-                  </Dialog.Title>
+                  <DialogTitle class={titleClass()}>{props.title}</DialogTitle>
                 }
               >
                 <div class="ui-dialog__header">
@@ -61,51 +85,57 @@ export function Modal(
                       </span>
                     )}
                   </Show>
-                  <Dialog.Title class={titleClass()}>
-                    {props.title}
-                  </Dialog.Title>
+                  <DialogTitle class={titleClass()}>{props.title}</DialogTitle>
                   <Show when={props.showCloseButton}>
-                    <Dialog.CloseButton
+                    <DialogCloseButton
                       class="ui-icon-btn"
                       aria-label="Close"
                       disabled={props.closeDisabled}
                     >
                       <Icon name="close" size={18} />
-                    </Dialog.CloseButton>
+                    </DialogCloseButton>
                   </Show>
                 </div>
               </Show>
-              <Show when={props.description}>
-                <Dialog.Description class="ui-dialog__description">
-                  {props.description}
-                </Dialog.Description>
-              </Show>
-              {props.children}
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog>
+              <Loading fallback={<PendingRegion variant="text" count={1} />}>
+                <Show when={props.description}>
+                  <DialogDescription class="ui-dialog__description">
+                    {props.description}
+                  </DialogDescription>
+                </Show>
+              </Loading>
+              <Loading fallback={<PendingRegion />}>{props.children}</Loading>
+            </DialogContent>
+          </DialogPortal>
+        </DialogRoot>
       }
     >
-      <AlertDialog
-        open={props.open}
+      <AlertDialogRoot
+        open={open()}
         onOpenChange={(open: boolean) => props.onOpenChange(open)}
         modal
       >
-        <AlertDialog.Portal mount={props.mount}>
-          <AlertDialog.Overlay class={overlayClass()} />
-          <AlertDialog.Content class={contentClass()}>
-            <AlertDialog.Title class={titleClass()}>
+        <AlertDialogPortal mount={props.mount}>
+          <AlertDialogOverlay class={overlayClass()} />
+          <AlertDialogContent
+            ref={motionRef}
+            class={contentClass()}
+            inert={!open()}
+          >
+            <AlertDialogTitle class={titleClass()}>
               {props.title}
-            </AlertDialog.Title>
-            <Show when={props.description}>
-              <AlertDialog.Description class="ui-dialog__description">
-                {props.description}
-              </AlertDialog.Description>
-            </Show>
-            {props.children}
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog>
+            </AlertDialogTitle>
+            <Loading fallback={<PendingRegion variant="text" count={1} />}>
+              <Show when={props.description}>
+                <AlertDialogDescription class="ui-dialog__description">
+                  {props.description}
+                </AlertDialogDescription>
+              </Show>
+            </Loading>
+            <Loading fallback={<PendingRegion />}>{props.children}</Loading>
+          </AlertDialogContent>
+        </AlertDialogPortal>
+      </AlertDialogRoot>
     </Show>
   );
 }

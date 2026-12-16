@@ -17,14 +17,6 @@
   border-radius: var(--radius-xl);
   background: var(--color-surface-solid);
   box-shadow: -16px 20px 70px rgb(25 29 58 / 24%);
-  animation: inspector-enter var(--duration-slow) ease-out;
-}
-
-@keyframes inspector-enter {
-  from {
-    translate: 18px 0;
-    opacity: 0;
-  }
 }
 
 @media (min-width: 681px) {

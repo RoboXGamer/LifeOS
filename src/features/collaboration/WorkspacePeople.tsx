@@ -1,3 +1,4 @@
+import { RetainedShow } from "../../components/ui";
 import { createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -99,7 +100,7 @@ export function WorkspacePeople(props: {
             keyed={(entry) => entry.profileId}
           >
             {(entry) => (
-              <li class="space-person">
+              <li data-motion-key={entry().profileId} class="space-person">
                 <MemberAvatar name={entry().name} color={entry().color} />
                 <span class="space-person-name">
                   <strong>
@@ -189,7 +190,7 @@ export function WorkspacePeople(props: {
           <ul class="space-people-list">
             <For each={props.team.pending} keyed={(entry) => entry._id}>
               {(entry) => (
-                <li class="space-person">
+                <li data-motion-key={entry()._id} class="space-person">
                   <MemberAvatar name={entry().name} />
                   <span class="space-person-name">
                     <strong>@{entry().name}</strong>
@@ -226,7 +227,7 @@ export function WorkspacePeople(props: {
           </ul>
         </section>
       </Show>
-      <Show when={dialog() === "invite" && canManage()}>
+      <RetainedShow when={dialog() === "invite" && canManage()}>
         <WorkspaceDialog
           title="Invite someone"
           pending={inviteForm.pending()}
@@ -286,8 +287,8 @@ export function WorkspacePeople(props: {
             </footer>
           </form>
         </WorkspaceDialog>
-      </Show>
-      <Show when={dialog() === "preferences"}>
+      </RetainedShow>
+      <RetainedShow when={dialog() === "preferences"}>
         <WorkspaceDialog
           title="My workspace preferences"
           pending={preferences.pending()}
@@ -340,8 +341,8 @@ export function WorkspacePeople(props: {
             </footer>
           </form>
         </WorkspaceDialog>
-      </Show>
-      <Show when={dialog() === "settings" && canManage()}>
+      </RetainedShow>
+      <RetainedShow when={dialog() === "settings" && canManage()}>
         <WorkspaceDialog
           title="Workspace settings"
           pending={workspaceSettings.pending()}
@@ -383,8 +384,8 @@ export function WorkspacePeople(props: {
             </footer>
           </form>
         </WorkspaceDialog>
-      </Show>
-      <Show when={action()}>
+      </RetainedShow>
+      <RetainedShow when={action()}>
         {(selected) => {
           const mine = () => selected().member.profileId === props.team.me;
           const title = () =>
@@ -439,7 +440,7 @@ export function WorkspacePeople(props: {
             </WorkspaceDialog>
           );
         }}
-      </Show>
+      </RetainedShow>
     </>
   );
 }

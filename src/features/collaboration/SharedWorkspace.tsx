@@ -1,3 +1,4 @@
+import { RetainedShow } from "../../components/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
@@ -55,11 +56,9 @@ export function SharedWorkspace(props: {
   const team = createQuery(api.collaboration.overview, () => ({
     workspaceId: props.workspaceId,
   }));
-  const assignments = createQuery(
-    api.collaboration.assignments,
-    () => ({ workspaceId: props.workspaceId }),
-    { initialValue: [] },
-  );
+  const assignments = createQuery(api.collaboration.assignments, () => ({
+    workspaceId: props.workspaceId,
+  }));
   const section = () =>
     [...sections, ...more].find((entry) => entry.id === location.query.section)
       ?.id ?? "tasks";
@@ -363,7 +362,7 @@ function WorkspaceTasks(props: {
                 {(item) => {
                   const info = () => taskInfo(item());
                   return (
-                    <div class="space-task-row">
+                    <div data-motion-key={item()._id} class="space-task-row">
                       <button
                         type="button"
                         class="space-task-title"
@@ -507,6 +506,7 @@ function WorkspaceTasks(props: {
                 >
                   {(item) => (
                     <button
+                      data-motion-key={item()._id}
                       type="button"
                       onClick={() => panel.openItem(item()._id)}
                     >
@@ -520,7 +520,7 @@ function WorkspaceTasks(props: {
           </For>
         </div>
       </Show>
-      <Show when={creating()}>
+      <RetainedShow when={creating()}>
         <NewTask
           workspaceId={props.workspaceId}
           team={props.team}
@@ -531,7 +531,7 @@ function WorkspaceTasks(props: {
             panel.openItem(id);
           }}
         />
-      </Show>
+      </RetainedShow>
     </section>
   );
 }
@@ -651,7 +651,7 @@ function WorkspaceActivity(props: {
           }
         >
           {(entry) => (
-            <div class="space-directory-row">
+            <div data-motion-key={entry()._id} class="space-directory-row">
               <MemberAvatar name={entry().actor} />
               <span>
                 <strong>{entry().actor}</strong>

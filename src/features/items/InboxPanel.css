@@ -46,7 +46,6 @@
   border-radius: var(--radius-xl);
   background: var(--color-surface-solid);
   box-shadow: 14px 20px 70px rgb(25 29 58 / 22%);
-  animation: inbox-enter var(--duration-fast) ease-out;
 }
 
 @media (min-width: 681px) {
@@ -78,13 +77,6 @@
     border-radius: 0;
     box-shadow: none;
     animation: none;
-  }
-}
-
-@keyframes inbox-enter {
-  from {
-    translate: -16px 0;
-    opacity: 0;
   }
 }
 

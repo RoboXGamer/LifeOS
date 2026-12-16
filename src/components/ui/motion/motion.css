@@ -91,3 +91,22 @@
     animation-iteration-count: 1 !important;
   }
 }
+/* The app-level off policy includes CSS-owned Kobalte presence and skeletons. */
+html[data-motion="off"] {
+  scroll-behavior: auto;
+}
+html[data-motion="off"] #app *,
+html[data-motion="off"] .ui-dialog-overlay,
+html[data-motion="off"] .ui-dialog-content,
+html[data-motion="off"] .ui-skeleton {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

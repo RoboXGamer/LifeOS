@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon } from "../../Icon";
 import { Badge } from "../../components/ui";
-import type { ItemView } from "./context";
+import { useItems, type ItemView } from "./context";
 import {
   dueDateLabel,
   itemIcon,
@@ -20,9 +20,11 @@ export function ItemRow(props: {
   onOpen: (itemId: Id<"items">) => void;
   onToggleTask?: (itemId: Id<"items">, done: boolean) => void;
 }) {
+  const items = useItems();
   const item = () => props.item;
   return (
     <article
+      data-motion-key={items.key(props.item)}
       class={[
         "product-item-row",
         { done: item().status === "Done", compact: !!props.compact },

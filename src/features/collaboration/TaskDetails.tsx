@@ -1,3 +1,4 @@
+import { RetainedShow } from "../../components/ui";
 import { createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -61,11 +62,9 @@ export function AssigneePicker(props: {
 export function TaskAssignments(props: { item: ItemView; team: Team }) {
   const operations = useOperation();
   const editing = useOperation();
-  const assignments = createQuery(
-    api.collaboration.assignments,
-    () => ({ workspaceId: props.item.workspaceId }),
-    { initialValue: [] },
-  );
+  const assignments = createQuery(api.collaboration.assignments, () => ({
+    workspaceId: props.item.workspaceId,
+  }));
   const assign = createMutation(api.collaboration.assign);
   const complete = createMutation(api.items.setTaskDone);
   const reopen = createMutation(api.collaboration.reopen);
@@ -143,7 +142,7 @@ export function TaskAssignments(props: { item: ItemView; team: Team }) {
         fallback={<p class="collab-muted">Nobody is assigned yet.</p>}
       >
         {(row) => (
-          <div class="space-assignment-row">
+          <div data-motion-key={row()._id} class="space-assignment-row">
             <MemberAvatar
               name={member(row().profileId)?.name ?? "Former member"}
               color={member(row().profileId)?.color}
@@ -194,65 +193,69 @@ export function TaskAssignments(props: { item: ItemView; team: Team }) {
           </div>
         )}
       </For>
-      <Show when={draft()}>
-        <WorkspaceDialog
-          title="Assign people"
-          pending={editing.pending()}
-          onClose={() => setDraft(undefined)}
-        >
-          <p>
-            Each person marks their own part done. The task is complete once
-            everyone finishes.
-          </p>
-          <Feedback operations={editing} />
-          <form
-            class="space-form"
-            onSubmit={editing.submit(
-              async () => {
-                const profiles = draft() ?? [];
-                await assign({
-                  itemId: props.item._id,
-                  profiles,
-                  mode:
-                    profiles.length === 1 &&
-                    rows().every(
-                      (row) =>
-                        row.state === "pending" ||
-                        row.profileId === profiles[0],
-                    )
-                      ? "single"
-                      : "all",
-                });
-                setDraft(undefined);
-              },
-              false,
-              "",
-            )}
-          >
-            <AssigneePicker
-              members={props.team.members}
-              selected={draft() ?? []}
-              completed={activeRows()
-                .filter((row) => row.state === "done")
-                .map((row) => row.profileId)}
-              onChange={setDraft}
-            />
-            <footer>
-              <button
-                type="button"
-                disabled={editing.pending()}
-                onClick={() => setDraft(undefined)}
+      <RetainedShow when={draft()}>
+        {(retainedDraft) => (
+          <>
+            <WorkspaceDialog
+              title="Assign people"
+              pending={editing.pending()}
+              onClose={() => setDraft(undefined)}
+            >
+              <p>
+                Each person marks their own part done. The task is complete once
+                everyone finishes.
+              </p>
+              <Feedback operations={editing} />
+              <form
+                class="space-form"
+                onSubmit={editing.submit(
+                  async () => {
+                    const profiles = draft() ?? [];
+                    await assign({
+                      itemId: props.item._id,
+                      profiles,
+                      mode:
+                        profiles.length === 1 &&
+                        rows().every(
+                          (row) =>
+                            row.state === "pending" ||
+                            row.profileId === profiles[0],
+                        )
+                          ? "single"
+                          : "all",
+                    });
+                    setDraft(undefined);
+                  },
+                  false,
+                  "",
+                )}
               >
-                Cancel
-              </button>
-              <button class="primary-action" disabled={editing.pending()}>
-                Save assignees
-              </button>
-            </footer>
-          </form>
-        </WorkspaceDialog>
-      </Show>
-      <Show when={vacancy()} keyed>
+                <AssigneePicker
+                  members={props.team.members}
+                  selected={retainedDraft()}
+                  completed={activeRows()
+                    .filter((row) => row.state === "done")
+                    .map((row) => row.profileId)}
+                  onChange={setDraft}
+                />
+                <footer>
+                  <button
+                    type="button"
+                    disabled={editing.pending()}
+                    onClick={() => setDraft(undefined)}
+                  >
+                    Cancel
+                  </button>
+                  <button class="primary-action" disabled={editing.pending()}>
+                    Save assignees
+                  </button>
+                </footer>
+              </form>
+            </WorkspaceDialog>
+          </>
+        )}
+      </RetainedShow>
+      <RetainedShow when={vacancy()} keyed>
         {(id) => (
           <WorkspaceDialog
             title="Resolve assignment"
@@ -314,17 +317,15 @@ export function TaskAssignments(props: { item: ItemView; team: Team }) {
             </form>
           </WorkspaceDialog>
         )}
-      </Show>
+      </RetainedShow>
     </section>
   );
 }
 
 export function TaskAssistant(props: { item: ItemView }) {
-  const available = createQuery(
-    api.assistant.available,
-    () => ({ workspaceId: props.item.workspaceId }),
-    { initialValue: false },
-  );
+  const available = createQuery(api.assistant.available, () => ({
+    workspaceId: props.item.workspaceId,
+  }));
   const suggest = createConvexAction(api.assistant.suggest);
   const operations = useOperation();
   const [answer, setAnswer] = createSignal("");

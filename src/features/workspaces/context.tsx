@@ -4,6 +4,7 @@ import {
   createOptimisticStore,
   createSignal,
   useContext,
+  until,
   type Accessor,
   type ParentProps,
 } from "solid-js";
@@ -11,6 +12,8 @@ import { nanoid } from "nanoid";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 import { api } from "../../../convex/_generated/api";
 import { createMutation, createQuery, toError } from "../../convex";
+
+import { createIdentity } from "../optimisticIdentity";
 
 export interface WorkspaceSummary {
   id: Id<"workspaces">;
@@ -28,6 +31,9 @@ interface WorkspaceState {
 
 interface WorkspaceModel {
   state: WorkspaceState;
+  ready: Accessor<boolean>;
+  archiveReady: Accessor<boolean>;
+  key: (workspace: WorkspaceSummary) => string;
   archivedWorkspaces: Accessor<Doc<"workspaces">[]>;
   activeWorkspace: Accessor<WorkspaceSummary | undefined>;
   error: Accessor<string | null>;
@@ -69,6 +75,10 @@ export function WorkspaceProvider(props: ParentProps) {
   );
   const [error, setError] = createSignal<string | null>(null);
 
+  const identity = createIdentity<WorkspaceSummary>(
+    () => "workspaces",
+    (row) => row.id,
+  );
   const createWorkspaceMutation = createMutation(api.workspaces.create);
   const renameWorkspaceMutation = createMutation(api.workspaces.rename);
   const selectWorkspaceMutation = createMutation(api.workspaces.select);
@@ -84,6 +94,7 @@ export function WorkspaceProvider(props: ParentProps) {
     const now = Date.now();
     const tempId = `temp-${nanoid()}` as Id<"workspaces">;
     if (!shared) {
+      identity.begin(tempId, state.workspaces);
       setState((draft) => {
         draft.workspaces.push({
           id: tempId,
@@ -96,14 +107,35 @@ export function WorkspaceProvider(props: ParentProps) {
       });
     }
     try {
-      yield createWorkspaceMutation({
+      const id = yield createWorkspaceMutation({
         name: cleanName,
         shared,
         timezone: shared
           ? Intl.DateTimeFormat().resolvedOptions().timeZone
           : undefined,
       });
+      if (!shared) {
+        identity.resolve(tempId, id);
+        setState((draft) => {
+          if (draft.workspaces.some((row) => row.id === id)) {
+            draft.workspaces = draft.workspaces.filter(
+              (row) => row.id !== tempId,
+            );
+          } else {
+            const row = draft.workspaces.find((row) => row.id === tempId);
+            if (row) row.id = id;
+          }
+          draft.activeWorkspaceId = id;
+        });
+        try {
+          yield until(
+            () => (source()?.workspaces ?? []).some((row) => row.id === id),
+            { timeout: 10000 },
+          );
+        } catch {}
+      }
     } catch (reason) {
+      identity.reject(tempId);
       recordFailure(reason);
     }
   });
@@ -113,7 +145,7 @@ export function WorkspaceProvider(props: ParentProps) {
     name: string,
   ) {
     const cleanName = name.trim();
-    if (!cleanName) return;
+    if (!cleanName || workspaceId.startsWith("temp-")) return;
     setError(null);
     const expectedUpdatedAt = state.workspaces.find(
       (workspace) => workspace.id === workspaceId,
@@ -140,7 +172,6 @@ export function WorkspaceProvider(props: ParentProps) {
   });
 
   const selectWorkspace = action(function* (workspaceId: Id<"workspaces">) {
-    if (workspaceId === state.activeWorkspaceId) return true;
     if (workspaceId.startsWith("temp-")) return false;
     setError(null);
     setState((draft) => {
@@ -148,6 +179,11 @@ export function WorkspaceProvider(props: ParentProps) {
     });
     try {
       yield selectWorkspaceMutation({ workspaceId });
+      try {
+        yield until(() => source()?.activeWorkspaceId === workspaceId, {
+          timeout: 10000,
+        });
+      } catch {}
       return true;
     } catch (reason) {
       recordFailure(reason);
@@ -156,6 +192,7 @@ export function WorkspaceProvider(props: ParentProps) {
   });
 
   const archiveWorkspace = action(function* (workspaceId: Id<"workspaces">) {
+    if (workspaceId.startsWith("temp-")) return;
     setError(null);
     const fallback = state.workspaces.find((item) => item.id !== workspaceId);
     setState((draft) => {
@@ -195,7 +232,12 @@ export function WorkspaceProvider(props: ParentProps) {
   });
 
   const model: WorkspaceModel = {
-    state,
+    get state() {
+      return { ...state, workspaces: identity.rows(state.workspaces) };
+    },
+    ready: source.ready,
+    archiveReady: archivedSource.ready,
+    key: identity.key,
     archivedWorkspaces: () => archivedSource() ?? [],
     activeWorkspace: () =>
       state.workspaces.find((item) => item.id === state.activeWorkspaceId),

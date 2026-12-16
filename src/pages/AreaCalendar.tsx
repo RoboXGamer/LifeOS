@@ -16,6 +16,8 @@ import { useItemPanelRoute } from "../features/items/routing";
 import { itemIcon } from "../features/items/types";
 import "./AreaCalendar.css";
 
+import { createRegionRef } from "../components/ui/motion/feedback";
+
 type CalendarView = "week" | "agenda" | "month";
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const addDays = (date: Date, amount: number) =>
@@ -30,6 +32,9 @@ export default function AreaCalendar() {
   const area = () => items.areas().find((entry) => entry._id === areaId());
   const [view, setView] = createSignal<CalendarView>("week");
   const [anchor, setAnchor] = createSignal(new Date());
+  const regionRef = createRegionRef(
+    () => view() + "/" + localDateKey(anchor()),
+  );
   const [selectedDate, setSelectedDate] = createSignal(localDateKey());
   const range = () => {
     if (view() === "month") return monthRange(anchor());
@@ -37,11 +42,9 @@ export default function AreaCalendar() {
     const end = addDays(start, view() === "agenda" ? 41 : 6);
     return { fromDate: localDateKey(start), toDate: localDateKey(end) };
   };
-  const source = createQuery(
-    api.items.listByArea,
-    () => ({ areaId: areaId() }),
-    { initialValue: [] },
-  );
+  const source = createQuery(api.items.listByArea, () => ({
+    areaId: areaId(),
+  }));
   const calendarItems = () => {
     const currentRange = range();
     const merged = new Map<Id<"items">, ItemView>();
@@ -175,7 +178,7 @@ export default function AreaCalendar() {
       </div>
 
       <div class="calendar-product-layout">
-        <main>
+        <main ref={regionRef}>
           <Show when={view() === "week"}>
             <WeekView
               days={weekDays()}
@@ -216,7 +219,7 @@ export default function AreaCalendar() {
             <For
               each={selectedItems()}
               fallback={<p>No Items on this date.</p>}
-              keyed={(item) => item._id}
+              keyed={items.key}
             >
               {(item) => <MiniItem item={item()} onOpen={open} />}
             </For>
@@ -227,7 +230,7 @@ export default function AreaCalendar() {
                 <span>Overdue</span>
                 <strong>{overdue().length}</strong>
               </header>
-              <For each={overdue()} keyed={(item) => item._id}>
+              <For each={overdue()} keyed={items.key}>
                 {(item) => <MiniItem item={item()} onOpen={open} />}
               </For>
             </section>
@@ -255,6 +258,7 @@ function WeekView(props: {
   onCreate: (date: string) => void;
   onOpen: (id: Id<"items">) => void;
 }) {
+  const items = useItems();
   return (
     <div class="week-calendar">
       <For each={props.days}>
@@ -273,9 +277,10 @@ function WeekView(props: {
                 <strong>{day.getDate()}</strong>
               </header>
               <div>
-                <For each={props.itemsFor(key)} keyed={(item) => item._id}>
+                <For each={props.itemsFor(key)} keyed={items.key}>
                   {(item) => (
                     <button
+                      data-motion-key={items.key(item())}
                       class={`calendar-chip type-${item().type?.toLowerCase() ?? "item"}`}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -310,6 +315,7 @@ function AgendaView(props: {
   onOpen: (id: Id<"items">) => void;
   onToggle: (id: Id<"items">, done: boolean) => void;
 }) {
+  const items = useItems();
   const groups = () => {
     const map = new Map<string, ItemView[]>();
     for (const item of props.items)
@@ -332,7 +338,7 @@ function AgendaView(props: {
               <strong>{compactDateLabel(group()[0])}</strong>
               <span>{group()[1].length}</span>
             </header>
-            <For each={group()[1]} keyed={(item) => item._id}>
+            <For each={group()[1]} keyed={items.key}>
               {(item) => (
                 <ItemRow
                   item={item()}
@@ -416,6 +422,7 @@ function MiniItem(props: {
 }) {
   return (
     <button
+      data-motion-key={props.item._id}
       class="calendar-mini-item"
       onClick={() => props.onOpen(props.item._id)}
     >

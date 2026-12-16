@@ -7,7 +7,6 @@ import {
   createEffect,
   createOptimisticStore,
   createSignal,
-  onSettled,
   untrack,
   until,
 } from "solid-js";
@@ -20,7 +19,8 @@ import {
   Field,
   Modal,
   Notice,
-  animateEnter,
+  LoadingRegion,
+  PendingRegion,
   createInlineCreate,
 } from "../components/ui";
 import { createMutation, createQuery, toError } from "../convex";
@@ -59,6 +59,8 @@ export interface AreaInput {
   color: string;
 }
 
+import { createIdentity } from "../features/optimisticIdentity";
+
 export default function Areas() {
   const workspaces = useWorkspaces();
   const items = useItems();
@@ -75,11 +77,19 @@ export default function Areas() {
     },
     { initialValue: [] },
   );
-  const [areas, setAreas] = createOptimisticStore<Doc<"areas">[]>(
+  const [rawAreas, setAreas] = createOptimisticStore<Doc<"areas">[]>(
     () => areaSource() ?? [],
     [],
     { key: "_id" },
   );
+  const identity = createIdentity<Doc<"areas">>(
+    () => activeWorkspaceId() ?? "",
+    (row) => row._id,
+  );
+  const areas = () =>
+    identity.rows(
+      rawAreas.filter((row) => row.workspaceId === activeWorkspaceId()),
+    );
   const createAreaMutation = createMutation(api.areas.create);
   const archiveAreaMutation = createMutation(api.areas.setArchived);
 
@@ -91,6 +101,7 @@ export default function Areas() {
     setError(null);
     const now = Date.now();
     const tempId = `temp-${nanoid()}` as Id<"areas">;
+    identity.begin(tempId, rawAreas);
     setAreas((draft) => {
       draft.push({
         _id: tempId,
@@ -107,9 +118,12 @@ export default function Areas() {
     });
     try {
       const createdId = yield createAreaMutation({ workspaceId, ...input });
+      identity.resolve(tempId, createdId);
       try {
         yield until(
-          () => (areaSource() ?? []).some((entry) => entry._id === createdId),
+          () =>
+            workspaceId !== activeWorkspaceId() ||
+            (areaSource() ?? []).some((entry) => entry._id === createdId),
           { timeout: 10_000 },
         );
       } catch {
@@ -117,6 +131,7 @@ export default function Areas() {
       }
       return true;
     } catch (reason) {
+      identity.reject(tempId);
       recordFailure(reason);
       return false;
     }
@@ -135,16 +150,6 @@ export default function Areas() {
   const inlineCreate = createInlineCreate(async (name) =>
     createArea({ name, icon: "folder", color: areaColors[0] }),
   );
-  let gridEl!: HTMLDivElement;
-  let entered = false;
-  onSettled(() => {
-    if (entered || !gridEl || areas.length === 0) return;
-    entered = true;
-    animateEnter([...gridEl.querySelectorAll(".area-item, .area-add-card")], {
-      scale: true,
-    });
-  });
-
   const moveInboxItem = (itemId: string, areaId: Id<"areas">) => {
     const item = items.itemById(itemId);
     if (!item || item.areaId !== null) return;
@@ -207,113 +212,123 @@ export default function Areas() {
       <Errored
         fallback={(reason) => <Notice tone="error">{String(reason)}</Notice>}
       >
-        <Loading fallback={<AreasSkeleton />}>
-          <div
-            class={["areas-grid", `view-${view()}`]}
-            ref={(element) => {
-              gridEl = element;
-            }}
+        <Loading fallback={<PendingRegion variant="card" count={3} />}>
+          <LoadingRegion
+            ready={areaSource.ready()}
+            fallback={<AreasSkeleton />}
           >
-            <For each={areas} keyed={(area) => area._id}>
-              {(area) => (
-                <article
-                  class="area-item"
-                  style={{ "--_deco-color": area().color }}
-                  onDragOver={(event) => {
-                    if (
-                      event.dataTransfer?.types.includes(
-                        "application/x-lifeos-item",
-                      )
-                    ) {
+            <div class={["areas-grid", `view-${view()}`]}>
+              <For each={areas()} keyed={identity.key}>
+                {(area) => (
+                  <article
+                    class="area-item"
+                    data-motion-key={identity.key(area())}
+                    style={{ "--_deco-color": area().color }}
+                    onDragOver={(event) => {
+                      if (
+                        event.dataTransfer?.types.includes(
+                          "application/x-lifeos-item",
+                        )
+                      ) {
+                        event.preventDefault();
+                        if (event.dataTransfer)
+                          event.dataTransfer.dropEffect = "move";
+                      }
+                    }}
+                    onDrop={(event) => {
                       event.preventDefault();
-                      if (event.dataTransfer)
-                        event.dataTransfer.dropEffect = "move";
-                    }
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    const itemId = event.dataTransfer?.getData(
-                      "application/x-lifeos-item",
-                    );
-                    if (itemId) moveInboxItem(itemId, area()._id);
-                  }}
+                      const itemId = event.dataTransfer?.getData(
+                        "application/x-lifeos-item",
+                      );
+                      if (itemId && !area()._id.startsWith("temp-"))
+                        moveInboxItem(itemId, area()._id);
+                    }}
+                  >
+                    <a
+                      class="area-card-link"
+                      href={`/app/areas/${area()._id}`}
+                      aria-label={`Open ${area().name}`}
+                      aria-disabled={
+                        area()._id.startsWith("temp-") ? "true" : undefined
+                      }
+                      onClick={(event) => {
+                        if (area()._id.startsWith("temp-"))
+                          event.preventDefault();
+                      }}
+                    />
+                    <div class="deco">
+                      <div class="deco-blobs">
+                        <span class="shape shape-a" />
+                        <span class="shape shape-b" />
+                      </div>
+                      <Icon
+                        name={area().icon as IconName}
+                        size={40}
+                        strokeWidth={1.3}
+                      />
+                    </div>
+                    <div class="area-title">
+                      <h3>{area().name}</h3>
+                      <div class="area-actions">
+                        <button
+                          type="button"
+                          aria-label={`Archive ${area().name}`}
+                          disabled={
+                            area()._id.startsWith("temp-") ||
+                            workspaces.activeWorkspace()?.role !== "owner"
+                          }
+                          onClick={() => archiveArea(area()._id)}
+                        >
+                          <Icon name="archive" size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                )}
+              </For>
+              <Show
+                when={inlineCreate.open()}
+                fallback={
+                  <button
+                    type="button"
+                    ref={inlineCreate.addButtonRef}
+                    class="area-add-card"
+                    aria-label="Create a new Area"
+                    onClick={inlineCreate.openCreate}
+                  >
+                    <Icon name="plus" size={28} />
+                  </button>
+                }
+              >
+                <form
+                  class="area-item area-inline-create"
+                  style={{ "--_deco-color": areaColors[0] }}
+                  onSubmit={inlineCreate.submit}
+                  onKeyDown={inlineCreate.onKeyDown}
                 >
-                  <a
-                    class="area-card-link"
-                    href={`/app/areas/${area()._id}`}
-                    aria-label={`Open ${area().name}`}
-                  />
                   <div class="deco">
                     <div class="deco-blobs">
                       <span class="shape shape-a" />
                       <span class="shape shape-b" />
                     </div>
-                    <Icon
-                      name={area().icon as IconName}
-                      size={40}
-                      strokeWidth={1.3}
-                    />
+                    <Icon name="folder" size={40} strokeWidth={1.3} />
                   </div>
                   <div class="area-title">
-                    <h3>{area().name}</h3>
-                    <div class="area-actions">
-                      <button
-                        type="button"
-                        aria-label={`Archive ${area().name}`}
-                        disabled={
-                          workspaces.activeWorkspace()?.role !== "owner"
-                        }
-                        onClick={() => archiveArea(area()._id)}
-                      >
-                        <Icon name="archive" size={16} />
-                      </button>
-                    </div>
+                    <input
+                      ref={inlineCreate.inputRef}
+                      value={inlineCreate.name()}
+                      maxlength="80"
+                      aria-label="New Area name"
+                      onBlur={inlineCreate.onBlur}
+                      onInput={(event) =>
+                        inlineCreate.setName(event.currentTarget.value)
+                      }
+                    />
                   </div>
-                </article>
-              )}
-            </For>
-            <Show
-              when={inlineCreate.open()}
-              fallback={
-                <button
-                  type="button"
-                  ref={inlineCreate.addButtonRef}
-                  class="area-add-card"
-                  aria-label="Create a new Area"
-                  onClick={inlineCreate.openCreate}
-                >
-                  <Icon name="plus" size={28} />
-                </button>
-              }
-            >
-              <form
-                class="area-item area-inline-create"
-                style={{ "--_deco-color": areaColors[0] }}
-                onSubmit={inlineCreate.submit}
-                onKeyDown={inlineCreate.onKeyDown}
-              >
-                <div class="deco">
-                  <div class="deco-blobs">
-                    <span class="shape shape-a" />
-                    <span class="shape shape-b" />
-                  </div>
-                  <Icon name="folder" size={40} strokeWidth={1.3} />
-                </div>
-                <div class="area-title">
-                  <input
-                    ref={inlineCreate.inputRef}
-                    value={inlineCreate.name()}
-                    maxlength="80"
-                    aria-label="New Area name"
-                    onBlur={inlineCreate.onBlur}
-                    onInput={(event) =>
-                      inlineCreate.setName(event.currentTarget.value)
-                    }
-                  />
-                </div>
-              </form>
-            </Show>
-          </div>
+                </form>
+              </Show>
+            </div>
+          </LoadingRegion>
         </Loading>
       </Errored>
     </section>
@@ -457,12 +472,7 @@ export function AreaEditor(props: {
 
 function AreasSkeleton() {
   return (
-    <div
-      class="areas-grid"
-      role="status"
-      aria-label="Loading Areas"
-      aria-busy="true"
-    >
+    <div class="areas-grid" aria-hidden="true">
       <For each={[1, 2, 3]}>
         {() => <div class="ui-skeleton ui-skeleton--card" aria-hidden="true" />}
       </For>

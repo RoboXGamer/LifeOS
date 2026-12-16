@@ -15,6 +15,8 @@ import {
   type Team,
 } from "./ui";
 
+import { createRegionRef } from "../../components/ui/motion/feedback";
+
 const views = ["Day", "Week", "Month"] as const;
 
 export function WorkspaceCalendar(props: {
@@ -28,6 +30,9 @@ export function WorkspaceCalendar(props: {
   const today = () => workspaceDateKey(now(), props.team.timezone);
   const [date, setDate] = createSignal(untrack(today));
   const [view, setView] = createSignal<(typeof views)[number]>("Week");
+  const regionRef = createRegionRef(
+    () => view() + "/" + date() + "/" + member(),
+  );
   const [member, setMember] = createSignal("");
   const entries = (item: ItemView) => {
     const ids = props.assignments
@@ -180,6 +185,7 @@ export function WorkspaceCalendar(props: {
         </div>
       </div>
       <div
+        ref={regionRef}
         class="space-calendar-grid"
         data-view={view().toLowerCase()}
         aria-label={`Calendar for ${period()}`}
@@ -215,6 +221,7 @@ export function WorkspaceCalendar(props: {
               <For each={indexed().get(day) ?? []} keyed={(item) => item._id}>
                 {(item) => (
                   <button
+                    data-motion-key={item()._id}
                     type="button"
                     class="space-calendar-entry"
                     title={item().title}

@@ -1,3 +1,5 @@
+import { PendingRegion } from "../../components/ui";
+import { RetainedShow } from "../../components/ui";
 import { createSignal, Errored, For, Loading, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -24,11 +26,11 @@ export function Sharing(props: {
   const operations = useOperation();
   const now = useClock();
   const [period, setPeriod] = createSignal<Period>("week");
-  const progress = createQuery(
-    api.sharing.progress,
-    () => ({ workspaceId: props.workspaceId, period: period(), now: now() }),
-    { initialValue: [] },
-  );
+  const progress = createQuery(api.sharing.progress, () => ({
+    workspaceId: props.workspaceId,
+    period: period(),
+    now: now(),
+  }));
   const grant = createMutation(api.sharing.setProgressGrant);
   const ownSource = () => progress()?.find((row) => row.ownSource)?.ownSource;
   const ownHistory = () => progress()?.some((row) => row.ownHistory) ?? false;
@@ -66,7 +68,7 @@ export function Sharing(props: {
           fallback={<p>Nobody has opted into progress sharing.</p>}
         >
           {(row) => (
-            <div class="collab-row">
+            <div data-motion-key={row().profileId} class="collab-row">
               <strong>{row().name}</strong>
               <span>
                 {row().total
@@ -137,10 +139,8 @@ export function Sharing(props: {
 function ProgressHistory(props: { workspaceId: Id<"workspaces"> }) {
   const [open, setOpen] = createSignal(false);
   const now = useClock();
-  const history = createQuery(
-    api.sharing.history,
-    () => (open() ? { workspaceId: props.workspaceId, now: now() } : "skip"),
-    { initialValue: [] },
+  const history = createQuery(api.sharing.history, () =>
+    open() ? { workspaceId: props.workspaceId, now: now() } : "skip",
   );
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
@@ -155,7 +155,7 @@ function ProgressHistory(props: { workspaceId: Id<"workspaces"> }) {
         fallback={<p>No shared history yet.</p>}
       >
         {(entry) => (
-          <div class="collab-row">
+          <div data-motion-key={entry().profileId} class="collab-row">
             <strong>{entry().name}</strong>
             <span>
               {entry()
@@ -191,26 +191,18 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
   const [selectionError, setSelectionError] = createSignal("");
   const [shared, setShared] = createSignal(false);
   const operations = useOperation();
-  const links = createQuery(
-    api.sharing.links,
-    () => ({ workspaceId: props.workspaceId }),
-    { initialValue: [] },
-  );
+  const links = createQuery(api.sharing.links, () => ({
+    workspaceId: props.workspaceId,
+  }));
   const unlink = createMutation(api.sharing.unlink);
-  const privateItems = createQuery(
-    api.items.list,
-    () => (source() ? { workspaceId: source() as Id<"workspaces"> } : "skip"),
-    { initialValue: [] },
+  const privateItems = createQuery(api.items.list, () =>
+    source() ? { workspaceId: source() as Id<"workspaces"> } : "skip",
   );
-  const privateAreas = createQuery(
-    api.areas.list,
-    () => (source() ? { workspaceId: source() as Id<"workspaces"> } : "skip"),
-    { initialValue: [] },
+  const privateAreas = createQuery(api.areas.list, () =>
+    source() ? { workspaceId: source() as Id<"workspaces"> } : "skip",
   );
-  const privateTags = createQuery(
-    api.tags.list,
-    () => (source() ? { workspaceId: source() as Id<"workspaces"> } : "skip"),
-    { initialValue: [] },
+  const privateTags = createQuery(api.tags.list, () =>
+    source() ? { workspaceId: source() as Id<"workspaces"> } : "skip",
   );
   const startSharing = () => {
     const personal = workspaces.state.workspaces.filter(
@@ -235,7 +227,7 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
           <Icon name="share" size={16} /> Share tasks
         </button>
       </header>
-      <Show when={open()}>
+      <RetainedShow when={open()}>
         <WorkspaceDialog
           title={
             selection() ? "Review what will be shared" : "Choose tasks to share"
@@ -393,7 +385,7 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
                   </p>
                 )}
               >
-                <Loading fallback={<p>Preparing preview…</p>}>
+                <Loading fallback={<PendingRegion />}>
                   <TransferPreview
                     request={request}
                     areas={items
@@ -411,7 +403,7 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
             )}
           </Show>
         </WorkspaceDialog>
-      </Show>
+      </RetainedShow>
       <Show when={shared()}>
         <p class="collab-notice" role="status">
           Tasks shared.{" "}
@@ -431,7 +423,7 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
         }
       >
         {(entry) => (
-          <div class="space-directory-row">
+          <div data-motion-key={entry().id} class="space-directory-row">
             <span class="space-tile-icon">
               <Icon name="checkSquare" size={18} />
             </span>
@@ -493,7 +485,7 @@ function TransferPreview(props: {
       </p>
       <For each={preview() ?? []} keyed={(item) => item.id}>
         {(item) => (
-          <div class="collab-row">
+          <div data-motion-key={item().id} class="collab-row">
             <span>
               <strong>{item().title}</strong> {item().dueDate}
               <Show when={item().description}>

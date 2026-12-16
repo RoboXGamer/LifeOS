@@ -31,16 +31,12 @@ export default function Search() {
   const query = () => (searchParams.q ?? "").trim();
   const [draft, setDraft] = createSignal(query());
   const [type, setType] = createSignal<ItemType | "All">("All");
-  const titleResults = createQuery(
-    api.items.search,
-    () => {
-      const workspaceId = workspaces.state.activeWorkspaceId;
-      return workspaceId && query()
-        ? { workspaceId, searchTerm: query(), limit: 60 }
-        : "skip";
-    },
-    { initialValue: [] },
-  );
+  const titleResults = createQuery(api.items.search, () => {
+    const workspaceId = workspaces.state.activeWorkspaceId;
+    return workspaceId && query()
+      ? { workspaceId, searchTerm: query(), limit: 60 }
+      : "skip";
+  });
   const results = () => {
     const term = query().toLowerCase();
     if (!term) return [];
@@ -114,7 +110,7 @@ export default function Search() {
                 text="Try another phrase or Item type."
               />
             }
-            keyed={(item) => item._id}
+            keyed={items.key}
           >
             {(item) => (
               <ItemRow

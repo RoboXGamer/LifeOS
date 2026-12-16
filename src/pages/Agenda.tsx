@@ -1,3 +1,4 @@
+import { PendingRegion } from "../components/ui";
 import {
   For,
   Show,
@@ -99,6 +100,7 @@ export default function Agenda() {
     const row = () => props.item;
     return (
       <article
+        data-motion-key={items.key(row())}
         data-type={row().type}
         class={["ag-card", { late: props.late, done: row().status === "Done" }]}
       >
@@ -217,7 +219,7 @@ export default function Agenda() {
           )}
         </For>
       </nav>
-      <Loading fallback={<div class="ui-skeleton ui-skeleton--card" />}>
+      <Loading fallback={<PendingRegion />}>
         <div class="ag-scroll">
           <Show when={groups().late.length > 0}>
             <section>
@@ -225,7 +227,7 @@ export default function Agenda() {
                 Overdue <Badge tone="danger">{groups().late.length}</Badge>
               </h3>
               <div class="ag-grid">
-                <For each={groups().late} keyed={(r) => r._id}>
+                <For each={groups().late} keyed={items.key}>
                   {(r) => <Card item={r()} late />}
                 </For>
               </div>
@@ -243,7 +245,7 @@ export default function Agenda() {
             </div>
             <For
               each={focused()}
-              keyed={(r) => r._id}
+              keyed={items.key}
               fallback={
                 <div class="ag-empty">
                   <p>
@@ -275,7 +277,7 @@ export default function Agenda() {
               <section>
                 <Heading date={date} />
                 <div class="ag-grid">
-                  <For each={groups().days.get(date)} keyed={(r) => r._id}>
+                  <For each={groups().days.get(date)} keyed={items.key}>
                     {(r) => <Card item={r()} />}
                   </For>
                 </div>

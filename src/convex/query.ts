@@ -1,4 +1,10 @@
-import { createMemo, onCleanup, useContext, type Accessor } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  onCleanup,
+  useContext,
+  type Accessor,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   FunctionArgs,
@@ -30,11 +36,17 @@ function syncThenable<T>(value: T): PromiseLike<T> {
   } as PromiseLike<T>;
 }
 
+export type QueryStatus = "pending" | "ready" | "disabled" | "error";
+export type QueryAccessor<T> = Accessor<T> & {
+  ready: Accessor<boolean>;
+  status: Accessor<QueryStatus>;
+};
+
 export function createQuery<Query extends FunctionReference<"query">>(
   query: Query,
   args: MaybeAccessor<FunctionArgs<Query> | "skip">,
   options?: CreateQueryOptions<FunctionReturnType<Query> | undefined>,
-): Accessor<FunctionReturnType<Query> | undefined> {
+): QueryAccessor<FunctionReturnType<Query> | undefined> {
   const client = useContext(ConvexClientContext);
 
   if (!client && !isServer) {
@@ -45,6 +57,10 @@ export function createQuery<Query extends FunctionReference<"query">>(
   const initialValue = hasInitialValue ? options.initialValue : undefined;
 
   let activeDispose: (() => void) | undefined;
+  // Subscription lifecycle metadata is internal to this async computation.
+  const [status, setStatus] = createSignal<QueryStatus>("pending", {
+    ownedWrite: true,
+  });
 
   const value = createMemo<FunctionReturnType<Query> | undefined>(
     () => {
@@ -54,6 +70,7 @@ export function createQuery<Query extends FunctionReference<"query">>(
       activeDispose?.();
 
       const queryArgs = resolveValue(args);
+      setStatus(queryArgs === "skip" ? "disabled" : "pending");
 
       if (queryArgs === "skip") {
         activeDispose = undefined;
@@ -92,6 +109,7 @@ export function createQuery<Query extends FunctionReference<"query">>(
         queryArgs,
         (result) => {
           if (closed) return;
+          setStatus("ready");
           if (nextResolve) {
             const resolve = nextResolve;
             nextResolve = null;
@@ -104,6 +122,7 @@ export function createQuery<Query extends FunctionReference<"query">>(
         (reason) => {
           const error = toError(reason);
           if (closed) return;
+          setStatus("error");
           if (nextReject) {
             const reject = nextReject;
             nextResolve = null;
@@ -133,12 +152,16 @@ export function createQuery<Query extends FunctionReference<"query">>(
       };
       activeDispose = disposeQuery;
 
-      if (hasInitialValue && initialValue !== undefined) {
-        queue.push(initialValue as FunctionReturnType<Query>);
-      }
       const currentValue = unsubscribe.getCurrentValue();
       if (currentValue !== undefined) {
         queue.push(currentValue);
+        setStatus("ready");
+      } else if (
+        hasInitialValue &&
+        initialValue !== undefined &&
+        queue.length === 0
+      ) {
+        queue.push(initialValue as FunctionReturnType<Query>);
       }
 
       onCleanup(disposeQuery);
@@ -184,5 +207,14 @@ export function createQuery<Query extends FunctionReference<"query">>(
 
   onCleanup(() => activeDispose?.());
 
-  return value;
+  return Object.assign(value, {
+    status: () => {
+      value();
+      return status();
+    },
+    ready: () => {
+      value();
+      return status() === "ready" || status() === "disabled";
+    },
+  });
 }

@@ -43,7 +43,11 @@ const FALLBACKS: MotionPolicy = {
 
 function parseSeconds(value: string, fallback: number): number {
   const parsed = parseFloat(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed / 1000 : fallback;
+  return Number.isFinite(parsed) && parsed >= 0
+    ? value.trim().endsWith("ms")
+      ? parsed / 1000
+      : parsed
+    : fallback;
 }
 
 function parseEase(
@@ -73,13 +77,13 @@ export function getMotionPolicy(): MotionPolicy {
   const styles = getComputedStyle(document.documentElement);
   const get = (name: string) => styles.getPropertyValue(name);
   cached = {
-    enter: parseSeconds(get("--motion-duration-enter"), FALLBACKS.enter * 1000),
-    panel: parseSeconds(get("--motion-duration-panel"), FALLBACKS.panel * 1000),
-    exit: parseSeconds(get("--motion-duration-exit"), FALLBACKS.exit * 1000),
-    move: parseSeconds(get("--motion-duration-move"), FALLBACKS.move * 1000),
+    enter: parseSeconds(get("--motion-duration-enter"), FALLBACKS.enter),
+    panel: parseSeconds(get("--motion-duration-panel"), FALLBACKS.panel),
+    exit: parseSeconds(get("--motion-duration-exit"), FALLBACKS.exit),
+    move: parseSeconds(get("--motion-duration-move"), FALLBACKS.move),
     feedback: parseSeconds(
       get("--motion-duration-feedback"),
-      FALLBACKS.feedback * 1000,
+      FALLBACKS.feedback,
     ),
     easeEnter: parseEase(get("--motion-ease-enter"), FALLBACKS.easeEnter),
     easeExit: parseEase(get("--motion-ease-exit"), FALLBACKS.easeExit),
@@ -96,18 +100,15 @@ export function getMotionPolicy(): MotionPolicy {
       get("--motion-distance-panel"),
       FALLBACKS.distancePanel,
     ),
-    scaleEnter: parseFloat(get("--motion-scale-enter")) || FALLBACKS.scaleEnter,
+    scaleEnter: parsePx(get("--motion-scale-enter"), FALLBACKS.scaleEnter),
     staggerStep: parseSeconds(
       get("--motion-stagger-step"),
-      FALLBACKS.staggerStep * 1000,
+      FALLBACKS.staggerStep,
     ),
-    staggerCap: parseSeconds(
-      get("--motion-stagger-cap"),
-      FALLBACKS.staggerCap * 1000,
-    ),
+    staggerCap: parseSeconds(get("--motion-stagger-cap"), FALLBACKS.staggerCap),
     loadingDelay: parseSeconds(
       get("--motion-loading-delay"),
-      FALLBACKS.loadingDelay * 1000,
+      FALLBACKS.loadingDelay,
     ),
   };
   return cached;
@@ -117,6 +118,25 @@ export function getMotionPolicy(): MotionPolicy {
 export function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    (document.documentElement.dataset.motion === "off" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
+}
+
+export const motionLimits = {
+  visibleRows: 30,
+  staggerRows: 5,
+  interactionCooldown: 180,
+  identityTimeout: 250,
+} as const;
+
+/** Call after editing CSS tokens at runtime. No engine-specific settings in UI. */
+export function refreshMotionPolicy() {
+  cached = null;
+  window.dispatchEvent(new Event("lifeos-motion-change"));
+}
+
+export function setMotionMode(mode: "normal" | "off") {
+  document.documentElement.dataset.motion = mode;
+  refreshMotionPolicy();
 }

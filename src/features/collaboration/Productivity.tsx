@@ -1,3 +1,4 @@
+import { RetainedShow } from "../../components/ui";
 import { createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import type { Id, Doc } from "../../../convex/_generated/dataModel";
@@ -121,7 +122,7 @@ export function Productivity(
                 fallback={<p>No reminders.</p>}
               >
                 {(item) => (
-                  <div class="collab-row">
+                  <div data-motion-key={item()._id} class="collab-row">
                     <button
                       type="button"
                       onClick={() => panel.openItem(item()._id)}
@@ -160,7 +161,7 @@ export function GoalSummary(props: {
         fallback={<p>No active goals.</p>}
       >
         {(goal) => (
-          <div class="collab-row">
+          <div data-motion-key={goal()._id} class="collab-row">
             <strong>{goal().title}</strong>
             <span>
               {goal().current}/{goal().target} {goal().unit}
@@ -244,7 +245,7 @@ function Goals(props: WorkspaceScope) {
               keyed={(item) => item._id}
             >
               {(item) => (
-                <div class="collab-row">
+                <div data-motion-key={item()._id} class="collab-row">
                   <button
                     type="button"
                     onClick={() => panel.openItem(item()._id)}
@@ -665,7 +666,7 @@ function Goals(props: WorkspaceScope) {
           fallback={<p>No activity recorded.</p>}
         >
           {(entry) => (
-            <div class="collab-row">
+            <div data-motion-key={entry()._id} class="collab-row">
               <span>
                 {entry().date} · {entry().value} {entry().unit}
                 {entry().voided ? " · Voided" : ""}
@@ -744,11 +745,9 @@ function Goals(props: WorkspaceScope) {
 function Recurring(props: WorkspaceScope) {
   const items = useItems();
   const panel = useItemPanelRoute();
-  const data = createQuery(
-    api.recurrence.list,
-    () => ({ workspaceId: props.workspaceId }),
-    { initialValue: [] },
-  );
+  const data = createQuery(api.recurrence.list, () => ({
+    workspaceId: props.workspaceId,
+  }));
   const control = createMutation(api.recurrence.control);
   const save = createMutation(api.recurrence.save);
   const operations = useOperation();
@@ -872,7 +871,7 @@ function Recurring(props: WorkspaceScope) {
         <Show when={!eligible().length}>
           <p>Create a task or event first.</p>
         </Show>
-        <Show when={configuring()}>
+        <RetainedShow when={configuring()}>
           <WorkspaceDialog
             title="Repeat an item"
             pending={operations.pending()}
@@ -1016,7 +1015,7 @@ function Recurring(props: WorkspaceScope) {
               )}
             </Show>
           </WorkspaceDialog>
-        </Show>
+        </RetainedShow>
       </Show>
     </Card>
   );
@@ -1067,7 +1066,7 @@ function Automation(props: WorkspaceScope) {
         }
       >
         {(rule) => (
-          <div class="collab-row">
+          <div data-motion-key={rule()._id} class="collab-row">
             <span>
               <strong>{rule().name}</strong>{" "}
               <small>

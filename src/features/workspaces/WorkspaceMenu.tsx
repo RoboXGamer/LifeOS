@@ -1,8 +1,10 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, onSettled } from "solid-js";
 import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
 import Avatar from "../../Avatar";
 import { createQuery } from "../../convex";
+import { createPresence } from "../../components/ui/motion/presence";
+import { createMotionRef } from "../../components/ui/motion/ref";
 import { Notice } from "../../components/ui";
 import { useWorkspaces } from "./context";
 import "./WorkspaceMenu.css";
@@ -11,6 +13,23 @@ export function WorkspaceMenu() {
   const model = useWorkspaces();
   const profile = createQuery(api.profiles.current, {}, {});
   const [open, setOpen] = createSignal(false);
+  const presence = createPresence(open, -1);
+  const motionRef = createMotionRef();
+  let trigger!: HTMLButtonElement;
+  const close = () => {
+    setOpen(false);
+    trigger?.focus();
+  };
+  onSettled(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && open()) {
+        event.preventDefault();
+        close();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  });
   const [creating, setCreating] = createSignal(false);
   const [renaming, setRenaming] = createSignal(false);
 
@@ -40,6 +59,7 @@ export function WorkspaceMenu() {
       <button
         type="button"
         class="workspace-trigger"
+        ref={trigger}
         aria-label={
           profile()?.isAnonymous
             ? "Account and Workspaces"
@@ -59,13 +79,24 @@ export function WorkspaceMenu() {
             .toUpperCase()}
         />
       </button>
-      <Show when={open()}>
+      <Show when={presence.present()}>
         <button
+          inert={!open()}
+          aria-hidden={open() ? undefined : "true"}
           class="workspace-menu-backdrop"
           aria-label="Close Workspace menu"
-          onClick={() => setOpen(false)}
+          onClick={close}
         />
-        <section class="workspace-popover" aria-label="Workspaces">
+        <section
+          ref={(el) => {
+            presence.ref(el);
+            motionRef(el);
+          }}
+          inert={!open()}
+          aria-hidden={open() ? undefined : "true"}
+          class="workspace-popover"
+          aria-label="Workspaces"
+        >
           <header>
             <div>
               <span>Account</span>
@@ -75,30 +106,28 @@ export function WorkspaceMenu() {
                   : `@${profile()?.username ?? "Account"}`}
               </strong>
             </div>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => setOpen(false)}
-            >
+            <button type="button" aria-label="Close" onClick={close}>
               <Icon name="close" size={17} />
             </button>
           </header>
 
           <div class="workspace-list">
-            <For each={model.state.workspaces}>
+            <For each={model.state.workspaces} keyed={model.key}>
               {(workspace) => (
                 <button
                   type="button"
+                  data-motion-key={model.key(workspace())}
+                  disabled={workspace().id.startsWith("temp-")}
                   class={{
-                    selected: workspace.id === model.state.activeWorkspaceId,
+                    selected: workspace().id === model.state.activeWorkspaceId,
                   }}
-                  onClick={() => model.selectWorkspace(workspace.id)}
+                  onClick={() => model.selectWorkspace(workspace().id)}
                 >
-                  <strong>{workspace.name}</strong>
-                  <Show when={workspace.shared}>
+                  <strong>{workspace().name}</strong>
+                  <Show when={workspace().shared}>
                     <small>Shared</small>
                   </Show>
-                  <Show when={workspace.id === model.state.activeWorkspaceId}>
+                  <Show when={workspace().id === model.state.activeWorkspaceId}>
                     <small>Active</small>
                   </Show>
                 </button>
@@ -107,11 +136,11 @@ export function WorkspaceMenu() {
           </div>
 
           <div class="workspace-nav-rows">
-            <a href="/app/collaboration" onClick={() => setOpen(false)}>
+            <a href="/app/collaboration" onClick={close}>
               <Icon name="users" size={16} />
               Manage Workspaces
             </a>
-            <a href="/app/archive" onClick={() => setOpen(false)}>
+            <a href="/app/archive" onClick={close}>
               <Icon name="archive" size={16} />
               Archived
             </a>
@@ -156,7 +185,7 @@ export function WorkspaceMenu() {
 
           <footer>
             <Show when={profile()?.isAnonymous}>
-              <a href="/app/login" onClick={() => setOpen(false)}>
+              <a href="/app/login" onClick={close}>
                 <Icon name="user" size={16} />
                 Log in
               </a>

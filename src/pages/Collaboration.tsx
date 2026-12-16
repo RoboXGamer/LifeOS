@@ -1,3 +1,5 @@
+import { PendingRegion } from "../components/ui";
+import { RetainedShow } from "../components/ui";
 import {
   createEffect,
   createSignal,
@@ -30,11 +32,7 @@ export default function Collaboration() {
   const items = useItems();
   const location = useLocation();
   const navigate = useNavigate();
-  const invitations = createQuery(
-    api.collaboration.invitations,
-    {},
-    { initialValue: [] },
-  );
+  const invitations = createQuery(api.collaboration.invitations, {});
   const answer = createMutation(api.collaboration.answerInvitation);
   const create = createMutation(api.workspaces.create);
   const select = createMutation(api.workspaces.select);
@@ -78,7 +76,7 @@ export default function Collaboration() {
           </p>
         )}
       >
-        <Loading fallback={<p role="status">Loading workspaces…</p>}>
+        <Loading fallback={<PendingRegion />}>
           <Show
             when={showWorkspace() && active()?.id}
             keyed
@@ -127,7 +125,10 @@ export default function Collaboration() {
                             keyed={(invite) => invite.id}
                           >
                             {(invite) => (
-                              <div class="space-directory-row">
+                              <div
+                                data-motion-key={invite().id}
+                                class="space-directory-row"
+                              >
                                 <span class="space-tile-icon">
                                   <Icon name="users" size={19} />
                                 </span>
@@ -209,6 +210,7 @@ export default function Collaboration() {
                         >
                           {(space) => (
                             <button
+                              data-motion-key={space().id}
                               type="button"
                               class="space-directory-row"
                               disabled={operations.pending()}
@@ -238,6 +240,7 @@ export default function Collaboration() {
                         >
                           {(space) => (
                             <button
+                              data-motion-key={space().id}
                               type="button"
                               class="space-directory-row"
                               disabled={operations.pending()}
@@ -279,7 +282,7 @@ export default function Collaboration() {
               />
             )}
           </Show>
-          <Show when={creating() && signedIn()}>
+          <RetainedShow when={creating() && signedIn()}>
             <WorkspaceDialog
               title="Create a shared workspace"
               onClose={() => setCreating(false)}
@@ -326,7 +329,7 @@ export default function Collaboration() {
                 </footer>
               </form>
             </WorkspaceDialog>
-          </Show>
+          </RetainedShow>
         </Loading>
       </Errored>
     </section>

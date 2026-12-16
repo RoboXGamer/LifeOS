@@ -82,11 +82,12 @@ export function SearchPanel(props: { open: boolean; onClose: () => void }) {
           <For
             each={results()}
             fallback={<p class="search-empty">No matching Items.</p>}
-            keyed={(item) => item._id}
+            keyed={items.key}
           >
             {(item) => (
               <button
                 type="button"
+                data-motion-key={items.key(item())}
                 class="search-result"
                 onClick={() => open(item()._id)}
               >

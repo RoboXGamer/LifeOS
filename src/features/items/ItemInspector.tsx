@@ -1,5 +1,6 @@
 import {
   For,
+  Loading,
   Show,
   createEffect,
   createSignal,
@@ -10,7 +11,17 @@ import {
 } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon, type IconName } from "../../Icon";
-import { Badge, Button, Field, IconButton, Notice } from "../../components/ui";
+import {
+  Badge,
+  Button,
+  Field,
+  IconButton,
+  Notice,
+  LoadingRegion,
+  PendingRegion,
+  Skeleton,
+  RetainedShow,
+} from "../../components/ui";
 import {
   useItems,
   type FinancialState,
@@ -32,16 +43,32 @@ import { ScheduleItemDialog } from "../collaboration/WorkspaceCalendar";
 import "../../pages/Collaboration.css";
 import "./ItemInspector.css";
 
+import {
+  createPresence,
+  createRetained,
+} from "../../components/ui/motion/presence";
+
 const statuses: ItemStatus[] = ["Todo", "In Progress", "Done"];
 
-export function ItemInspector(props: { docked: boolean }) {
+export function ItemInspector(props: {
+  docked: boolean;
+  onPresenceChange?: (present: boolean) => void;
+}) {
   const items = useItems();
   const panel = useItemPanelRoute();
   const visible = () =>
     panel.search().mode === "create" || !!panel.search().item;
-  const selected = () => items.itemById(panel.search().item);
+  const presence = createPresence(visible);
+  const retained = createRetained(() =>
+    visible() ? { ...panel.search() } : undefined,
+  );
+  const search = () => retained.value() ?? {};
+  const selected = () => items.itemById(search().item);
+  createEffect(presence.present, (shown) => {
+    props.onPresenceChange?.(shown);
+  });
   const mode = () =>
-    panel.search().mode ??
+    search().mode ??
     (selected()?.archived ? ("archived" as const) : ("view" as const));
   let returnFocus: HTMLElement | null = null;
   let wasVisible = false;
@@ -82,15 +109,18 @@ export function ItemInspector(props: { docked: boolean }) {
   });
 
   return (
-    <Show when={visible()}>
+    <Show when={presence.present()}>
       <div
         class="item-inspector-backdrop"
+        inert={!visible()}
+        aria-hidden={visible() ? undefined : "true"}
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) panel.close();
         }}
       >
         <aside
           class="item-inspector"
+          ref={presence.ref}
           role={props.docked ? "complementary" : "dialog"}
           aria-modal={props.docked ? undefined : "true"}
           aria-label={mode() === "create" ? "Create Item" : "Item details"}
@@ -98,78 +128,93 @@ export function ItemInspector(props: { docked: boolean }) {
             if (!props.docked) trapTabKey(event);
           }}
         >
-          <Show
-            when={mode() === "create"}
-            fallback={
+          <Loading fallback={<PendingRegion variant="panel" count={1} />}>
+            <LoadingRegion
+              ready={items.ready()}
+              fallback={<Skeleton decorative variant="panel" />}
+            >
               <Show
-                when={selected()}
+                when={mode() === "create"}
                 fallback={
-                  <InspectorUnavailable
-                    onClose={panel.close}
-                    onClearError={items.clearError}
-                    error={items.error}
-                  />
-                }
-              >
-                {(item) => (
                   <Show
-                    when={mode() === "edit"}
+                    when={selected()}
                     fallback={
-                      <ItemViewPanel
-                        item={item}
+                      <InspectorUnavailable
                         onClose={panel.close}
-                        onEdit={() =>
-                          panel.update({ item: item()._id, mode: "edit" }, true)
-                        }
+                        onClearError={items.clearError}
+                        error={items.error}
                       />
                     }
                   >
-                    <ItemForm
-                      title="Edit Item"
-                      item={item}
-                      initialAreaId={() =>
-                        panel.search().area ?? item().areaId ?? undefined
-                      }
-                      initialParentId={() => item().parentId ?? undefined}
-                      initialDueDate={() => item().dueDate}
-                      onClose={() =>
-                        panel.update(
-                          {
-                            item: item()._id,
-                            mode: item().archived ? "archived" : "view",
-                          },
-                          true,
-                        )
-                      }
-                      onSave={(input) => items.updateItem(item()._id, input)}
-                      onSaved={() => {
-                        panel.update({ item: item()._id, mode: "view" }, true);
-                      }}
-                    />
+                    {(item) => (
+                      <Show
+                        when={mode() === "edit"}
+                        fallback={
+                          <ItemViewPanel
+                            item={item}
+                            onClose={panel.close}
+                            onEdit={() =>
+                              panel.update(
+                                { item: item()._id, mode: "edit" },
+                                true,
+                              )
+                            }
+                          />
+                        }
+                      >
+                        <ItemForm
+                          title="Edit Item"
+                          item={item}
+                          initialAreaId={() =>
+                            panel.search().area ?? item().areaId ?? undefined
+                          }
+                          initialParentId={() => item().parentId ?? undefined}
+                          initialDueDate={() => item().dueDate}
+                          onClose={() =>
+                            panel.update(
+                              {
+                                item: item()._id,
+                                mode: item().archived ? "archived" : "view",
+                              },
+                              true,
+                            )
+                          }
+                          onSave={(input) =>
+                            items.updateItem(item()._id, input)
+                          }
+                          onSaved={() => {
+                            panel.update(
+                              { item: item()._id, mode: "view" },
+                              true,
+                            );
+                          }}
+                        />
+                      </Show>
+                    )}
                   </Show>
-                )}
+                }
+              >
+                <ItemForm
+                  title={
+                    search().parent
+                      ? "Add child Item"
+                      : search().type === "Event"
+                        ? "New event"
+                        : "Create an Item"
+                  }
+                  initialAreaId={() => search().area}
+                  initialParentId={() => search().parent}
+                  initialDueDate={() => search().date}
+                  initialType={() =>
+                    panel.search().type === "Event" ? "Event" : undefined
+                  }
+                  onClose={panel.close}
+                  onSave={items.createItem}
+                  onSaved={panel.close}
+                />
               </Show>
-            }
-          >
-            <ItemForm
-              title={
-                panel.search().parent
-                  ? "Add child Item"
-                  : panel.search().type === "Event"
-                    ? "New event"
-                    : "Create an Item"
-              }
-              initialAreaId={() => panel.search().area}
-              initialParentId={() => panel.search().parent}
-              initialDueDate={() => panel.search().date}
-              initialType={() =>
-                panel.search().type === "Event" ? "Event" : undefined
-              }
-              onClose={panel.close}
-              onSave={items.createItem}
-              onSaved={panel.close}
-            />
-          </Show>
+            </LoadingRegion>
+          </Loading>
         </aside>
       </div>
     </Show>
@@ -743,7 +788,7 @@ function ItemViewPanel(props: {
             <For
               each={children()}
               fallback={<p>No child Items yet.</p>}
-              keyed={(child) => child._id}
+              keyed={items.key}
             >
               {(child) => (
                 <button
@@ -810,13 +855,13 @@ function SharedItemDetails(props: { item: ItemView }) {
               {props.item.dueDate ? "Change schedule" : "Add to calendar"}
             </button>
           </div>
-          <Show when={scheduling()}>
+          <RetainedShow when={scheduling()}>
             <ScheduleItemDialog
               item={props.item}
               team={view()}
               onClose={() => setScheduling(false)}
             />
-          </Show>
+          </RetainedShow>
           <Show when={props.item.type === "Task"}>
             <TaskAssignments item={props.item} team={view()} />
           </Show>

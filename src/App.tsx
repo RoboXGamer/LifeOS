@@ -2,6 +2,8 @@ import {
   createEffect,
   createSignal,
   For,
+  Errored,
+  Loading,
   onSettled,
   type ParentProps,
 } from "solid-js";
@@ -15,6 +17,17 @@ import { InboxPanel } from "./features/items/InboxPanel";
 import { ItemInspector } from "./features/items/ItemInspector";
 import { SearchPanel } from "./features/items/SearchPanel";
 import { useItemPanelRoute } from "./features/items/routing";
+import {
+  LoadingRegion,
+  Skeleton,
+  PendingRegion,
+  Notice,
+} from "./components/ui";
+import { mountMotionEnvironment } from "./components/ui/motion/engine";
+import { attachMotionSurface } from "./components/ui/motion/list";
+import { createPresence } from "./components/ui/motion/presence";
+import { useItems } from "./features/items/context";
+import { useWorkspaces } from "./features/workspaces/context";
 import { AuthProvider } from "./auth/context";
 
 const navItems = [
@@ -26,11 +39,19 @@ const navItems = [
 function App(props: RouteSectionProps) {
   return (
     <AuthProvider>
-      <WorkspaceProvider>
-        <ItemProvider>
-          <AppShell>{props.children}</AppShell>
-        </ItemProvider>
-      </WorkspaceProvider>
+      <Loading fallback={<PendingRegion variant="panel" count={1} />}>
+        <Errored
+          fallback={(reason) => (
+            <Notice tone="error">{String(reason())}</Notice>
+          )}
+        >
+          <WorkspaceProvider>
+            <ItemProvider>
+              <AppShell>{props.children}</AppShell>
+            </ItemProvider>
+          </WorkspaceProvider>
+        </Errored>
+      </Loading>
     </AuthProvider>
   );
 }
@@ -45,6 +66,12 @@ function AppShell(props: ParentProps) {
   const [searchOpen, setSearchOpen] = createSignal(false);
   const location = useLocation();
   const itemPanel = useItemPanelRoute();
+  const items = useItems(),
+    workspaces = useWorkspaces();
+  const inboxPresence = createPresence(inboxOpen, -1);
+  const [inspectorPresent, setInspectorPresent] = createSignal(false);
+  let main!: HTMLElement;
+  let inboxHost!: HTMLDivElement;
   const inspectorOpen = () => !!location.query.mode;
   const navActive = (id: (typeof navItems)[number]["id"]) =>
     id === "areas"
@@ -95,6 +122,9 @@ function AppShell(props: ParentProps) {
   );
 
   onSettled(() => {
+    const disposeEnvironment = mountMotionEnvironment();
+    const disposeLists = attachMotionSurface(main);
+    const disposeInbox = attachMotionSurface(inboxHost);
     const openInbox = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -107,6 +137,9 @@ function AppShell(props: ParentProps) {
       setDesktopShell(event.matches);
     desktopMedia.addEventListener("change", updateShellMode);
     return () => {
+      disposeEnvironment();
+      disposeLists();
+      disposeInbox();
       window.removeEventListener("keydown", openInbox);
       desktopMedia.removeEventListener("change", updateShellMode);
     };
@@ -117,8 +150,8 @@ function AppShell(props: ParentProps) {
       <div
         id="app"
         class={{
-          "inbox-open": inboxOpen(),
-          "inspector-open": inspectorOpen(),
+          "inbox-open": inboxPresence.present(),
+          "inspector-open": inspectorPresent(),
         }}
       >
         <aside class="sidebar">
@@ -150,15 +183,40 @@ function AppShell(props: ParentProps) {
           </nav>
           <WorkspaceMenu />
         </aside>
-        <div class={["inbox-host", { open: inboxOpen() }]}>
+        <div
+          ref={(el) => {
+            inboxHost = el;
+            inboxPresence.ref(el);
+          }}
+          class={["inbox-host", { open: inboxPresence.present() }]}
+          inert={!inboxOpen()}
+        >
           <InboxPanel
             open={inboxOpen()}
             docked={desktopShell()}
             onClose={closeInbox}
           />
         </div>
-        <main class="main">{props.children}</main>
-        <ItemInspector docked={desktopShell()} />
+        <main class="main" ref={main}>
+          <Errored
+            fallback={(reason) => (
+              <Notice tone="error">{String(reason())}</Notice>
+            )}
+          >
+            <Loading fallback={<PendingRegion />}>
+              <LoadingRegion
+                ready={workspaces.ready() && items.ready()}
+                fallback={<Skeleton decorative variant="row" count={5} />}
+              >
+                {props.children}
+              </LoadingRegion>
+            </Loading>
+          </Errored>
+        </main>
+        <ItemInspector
+          docked={desktopShell()}
+          onPresenceChange={setInspectorPresent}
+        />
         <div id="area-inspector-host" class="area-inspector-host" />
         <SearchPanel open={searchOpen()} onClose={closeSearch} />
       </div>
