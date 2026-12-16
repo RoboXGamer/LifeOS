@@ -29,8 +29,8 @@
   gap: 3px;
   padding: 4px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: white;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-solid);
   box-shadow: 0 5px 15px rgb(31 36 68 / 6%);
 }
 .area-view-toggle button {
@@ -39,15 +39,15 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 0;
   color: hsl(225 12% 43%);
   background: transparent;
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background 0.15s ease,
-    box-shadow 0.15s ease;
+    color var(--duration-base) ease,
+    background var(--duration-base) ease,
+    box-shadow var(--duration-base) ease;
 }
 .area-view-toggle button:hover:not(.active) {
   color: var(--color-purple);
@@ -66,17 +66,17 @@
   gap: 7px;
   min-height: 40px;
   padding: 8px 13px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
 }
 
 .primary-action {
   border: 1px solid var(--color-purple);
   color: white;
   background: var(--color-purple);
-  box-shadow: 0 8px 20px rgb(90 69 229 / 18%);
+  box-shadow: var(--shadow-button);
 }
 
 .areas-grid {
@@ -98,9 +98,9 @@
   --_deco-color: var(--color-purple);
 
   position: relative;
-  transition: translate 0.2s ease;
+  transition: translate var(--duration-slow) ease;
   min-height: var(--card-height);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: 0 8px 16px var(--color-shadow);
 
@@ -182,7 +182,7 @@
 
 .area-card-link {
   position: absolute;
-  z-index: 1;
+  z-index: var(--z-raised);
   inset: 0;
   border-radius: inherit;
   color: inherit;
@@ -220,12 +220,12 @@
 
 .area-actions {
   position: relative;
-  z-index: 2;
+  z-index: var(--z-raised-2);
   display: flex;
   gap: 2px;
   margin-left: auto;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--duration-base) ease;
 }
 
 .area-item:hover .area-actions,
@@ -239,7 +239,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   color: hsl(225 14% 46%);
   background: transparent;
   cursor: pointer;
@@ -265,7 +265,7 @@
   height: 52px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--color-purple);
   background: color-mix(in srgb, var(--color-purple) 10%, white);
 }
@@ -279,13 +279,13 @@
 .areas-empty button {
   margin-top: 5px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 9px 14px;
   color: white;
   background: var(--color-purple);
   cursor: pointer;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .areas-error {
@@ -295,10 +295,10 @@
   gap: 12px;
   margin: 8px;
   padding: 9px 12px;
-  border: 1px solid #f2bdc7;
-  border-radius: 10px;
-  color: #a52e46;
-  background: #fff2f5;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
   font-size: 0.74rem;
 }
 
@@ -307,12 +307,12 @@
   color: inherit;
   background: transparent;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .dialog-backdrop {
   position: fixed;
-  z-index: 50;
+  z-index: var(--z-dialog);
   inset: 0;
   display: grid;
   place-items: center;
@@ -326,8 +326,8 @@
   max-height: min(720px, calc(100vh - 36px));
   overflow: auto;
   border: 1px solid rgb(255 255 255 / 72%);
-  border-radius: 20px;
-  background: white;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-solid);
   box-shadow: 0 28px 90px rgb(25 29 58 / 28%);
 }
 
@@ -352,7 +352,7 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   color: var(--color-purple);
   background: color-mix(in srgb, var(--color-purple) 10%, white);
 }
@@ -364,7 +364,7 @@
 .area-dialog header p {
   margin-top: 2px;
   color: hsl(225 13% 47%);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .area-dialog > header > button {
@@ -373,7 +373,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: hsl(228 35% 96%);
   cursor: pointer;
 }
@@ -394,7 +394,7 @@
   margin-bottom: 7px;
   color: hsl(225 15% 38%);
   font-size: 0.65rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 .area-icon-grid {
   display: grid;
@@ -406,15 +406,15 @@
   display: grid;
   place-items: center;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: hsl(225 14% 43%);
-  background: white;
+  background: var(--color-surface-solid);
   cursor: pointer;
 }
 .area-icon-grid button.active {
   color: var(--color-purple);
   border-color: color-mix(in srgb, var(--color-purple) 45%, white);
-  background: hsl(248 75% 96%);
+  background: var(--color-brand-soft);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-purple) 9%, transparent);
 }
 .area-color-grid {
@@ -428,7 +428,7 @@
   width: 31px;
   height: 31px;
   border: 3px solid white;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--_choice);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--_choice) 35%, white);
   cursor: pointer;
@@ -458,7 +458,7 @@
 .area-dialog label > span {
   color: hsl(225 15% 38%);
   font-size: 0.69rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .area-dialog input,
@@ -466,10 +466,10 @@
 .area-dialog select {
   width: 100%;
   border: 1px solid var(--color-border);
-  border-radius: 11px;
-  background: hsl(228 45% 99%);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-input);
   padding: 9px 11px;
-  font-size: 0.78rem;
+  font-size: var(--font-size-base);
 }
 
 .area-dialog input[type="color"] {
@@ -486,12 +486,12 @@
 
 .area-dialog form footer > button:not(.primary-action):not(.danger-action) {
   border: 1px solid var(--color-border);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 8px 13px;
-  background: white;
+  background: var(--color-surface-solid);
   cursor: pointer;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .area-skeleton {
@@ -532,7 +532,7 @@
   }
 
   .dialog-backdrop {
-    z-index: 90;
+    z-index: var(--z-modal);
     align-items: stretch;
     padding: 0;
   }

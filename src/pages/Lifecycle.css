@@ -33,7 +33,7 @@
   gap: 7px;
   padding: 13px;
   border: 1px solid var(--color-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgb(255 255 255 / 66%);
   box-shadow: 0 7px 22px rgb(36 42 76 / 4%);
 }
@@ -50,7 +50,7 @@
 }
 
 .archive-section small {
-  color: hsl(225 12% 49%);
+  color: var(--color-text-muted);
   font-size: 0.65rem;
 }
 
@@ -61,10 +61,10 @@
   align-items: center;
   gap: 10px;
   border: 1px solid var(--color-border);
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   padding: 9px 10px;
   background: rgb(255 255 255 / 94%);
-  transition: 150ms ease;
+  transition: var(--duration-base) ease;
 }
 
 .archive-row:hover {
@@ -77,7 +77,7 @@
   height: 34px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: hsl(225 13% 44%);
   background: hsl(225 35% 95%);
 }
@@ -102,7 +102,7 @@
 }
 
 .archive-row-main span {
-  color: hsl(225 12% 49%);
+  color: var(--color-text-muted);
   font-size: 0.64rem;
 }
 
@@ -113,13 +113,13 @@
 
 .archive-actions button {
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 7px 9px;
   color: hsl(225 18% 34%);
   background: hsl(225 35% 95%);
   cursor: pointer;
   font-size: 0.64rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .archive-actions button.danger {
@@ -130,7 +130,7 @@
 .confirm-layer {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: var(--z-inspector);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -144,7 +144,7 @@
   border: 1px solid var(--color-border);
   border-radius: 17px;
   padding: 18px;
-  background: white;
+  background: var(--color-surface-solid);
   box-shadow: 0 26px 80px rgb(27 31 58 / 25%);
 }
 
@@ -159,14 +159,14 @@
 }
 
 .confirm-dialog code {
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 2px 5px;
   background: hsl(225 35% 94%);
 }
 
 .confirm-dialog input {
   border: 1px solid var(--color-border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 9px 10px;
   font: inherit;
 }
@@ -179,11 +179,11 @@
 
 .confirm-actions button {
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 8px 11px;
   cursor: pointer;
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .confirm-actions .danger {

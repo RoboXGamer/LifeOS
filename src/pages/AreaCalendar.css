@@ -18,13 +18,13 @@
   align-items: center;
   gap: 7px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 0 14px;
   color: white;
   background: var(--color-purple);
   cursor: pointer;
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 .calendar-toolbar {
   display: grid;
@@ -41,12 +41,12 @@
 .calendar-view-tabs button {
   height: 34px;
   border: 1px solid var(--color-border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 0 10px;
   color: hsl(225 15% 39%);
-  background: white;
+  background: var(--color-surface-solid);
   cursor: pointer;
-  font-size: 0.62rem;
+  font-size: var(--font-size-2xs);
 }
 .calendar-navigation button:first-child svg {
   rotate: 180deg;
@@ -60,8 +60,8 @@
   display: flex;
   gap: 3px;
   padding: 3px;
-  border-radius: 10px;
-  background: hsl(228 35% 95%);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
 }
 .calendar-view-tabs button {
   border: 0;
@@ -70,9 +70,9 @@
 }
 .calendar-view-tabs button.active {
   color: var(--color-purple);
-  background: white;
-  box-shadow: 0 3px 9px rgb(31 36 68 / 8%);
-  font-weight: 750;
+  background: var(--color-surface-solid);
+  box-shadow: var(--shadow-xs);
+  font-weight: var(--font-weight-bold);
 }
 .calendar-stats {
   display: grid;
@@ -85,7 +85,7 @@
   gap: 7px;
   padding: 9px 12px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgb(255 255 255 / 80%);
 }
 .calendar-stats strong {
@@ -114,9 +114,9 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   border: 1px solid var(--color-border);
-  border-radius: 15px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: white;
+  background: var(--color-surface-solid);
 }
 .week-calendar > section {
   min-width: 0;
@@ -150,8 +150,8 @@
   height: 25px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  font-size: 0.7rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
 }
 .week-calendar > section.today header strong {
   color: white;
@@ -171,7 +171,7 @@
   gap: 5px;
   border: 0;
   border-left: 3px solid var(--color-purple);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 7px;
   color: hsl(230 26% 27%);
   background: hsl(248 70% 96%);
@@ -200,7 +200,7 @@
   gap: 4px;
   margin: 5px 7px 8px;
   border: 1px dashed hsl(230 18% 83%);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 6px;
   color: hsl(225 12% 48%);
   background: transparent;
@@ -213,8 +213,8 @@
   flex-direction: column;
   overflow: auto;
   border: 1px solid var(--color-border);
-  border-radius: 15px;
-  background: white;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-solid);
 }
 .calendar-day-panel > header {
   display: flex;
@@ -226,7 +226,7 @@
 .calendar-day-panel > header span {
   color: var(--color-purple);
   font-size: 0.55rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
   text-transform: uppercase;
 }
 .calendar-day-panel > header h3 {
@@ -238,13 +238,13 @@
   align-items: center;
   gap: 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 6px 8px;
   color: var(--color-purple);
-  background: hsl(248 75% 96%);
+  background: var(--color-brand-soft);
   cursor: pointer;
   font-size: 0.58rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 .calendar-selected-list {
   display: grid;
@@ -255,7 +255,7 @@
 .calendar-selected-list > p,
 .calendar-empty-copy {
   padding: 30px 10px;
-  color: hsl(225 12% 49%);
+  color: var(--color-text-muted);
   font-size: 0.63rem;
   text-align: center;
 }
@@ -266,10 +266,10 @@
   align-items: center;
   gap: 7px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 7px;
   color: var(--color-text);
-  background: hsl(228 45% 98%);
+  background: var(--color-surface-hover);
   cursor: pointer;
   text-align: left;
 }
@@ -278,7 +278,7 @@
   height: 31px;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   color: var(--color-purple);
   background: hsl(248 75% 95%);
 }
@@ -296,7 +296,7 @@
   font-size: 0.65rem;
 }
 .calendar-mini-item small {
-  color: hsl(225 12% 49%);
+  color: var(--color-text-muted);
   font-size: 0.55rem;
 }
 .calendar-overdue {
@@ -334,7 +334,7 @@
   font-size: 0.72rem;
 }
 .calendar-agenda > section > header span {
-  color: hsl(225 12% 49%);
+  color: var(--color-text-muted);
   font-size: 0.59rem;
 }
 .month-product-calendar {
@@ -342,9 +342,9 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   border: 1px solid var(--color-border);
-  border-radius: 15px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: white;
+  background: var(--color-surface-solid);
 }
 .month-product-calendar > span {
   padding: 8px;
@@ -365,7 +365,7 @@
   border-bottom: 1px solid var(--color-border);
   padding: 8px;
   color: var(--color-text);
-  background: white;
+  background: var(--color-surface-solid);
   cursor: pointer;
   text-align: left;
 }
@@ -380,7 +380,7 @@
   height: 24px;
   display: grid;
   place-items: center;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-size: 0.67rem;
 }
 .month-product-calendar > button.today strong {
@@ -390,7 +390,7 @@
 .month-product-calendar small {
   overflow: hidden;
   padding: 3px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   color: hsl(250 55% 42%);
   background: hsl(248 75% 95%);
   font-size: 0.52rem;

@@ -1,5 +1,6 @@
 import { Errored } from "solid-js";
 import { render } from "@solidjs/web";
+import "./tokens.css";
 import "./index.css";
 import { ConvexProvider, convex } from "./convex";
 import { Router } from "./router";

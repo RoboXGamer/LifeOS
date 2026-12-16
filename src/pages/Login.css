@@ -12,9 +12,9 @@
   display: grid;
   gap: 14px;
   border: 1px solid var(--color-border);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   padding: 24px;
-  background: white;
+  background: var(--color-surface-solid);
   box-shadow: 0 20px 55px rgb(36 42 76 / 9%);
 }
 
@@ -33,7 +33,7 @@
 
 .login-card > p {
   color: hsl(225 13% 44%);
-  font-size: 0.75rem;
+  font-size: var(--font-size-sm);
   line-height: 1.55;
 }
 
@@ -42,13 +42,13 @@
   grid-template-columns: 1fr 1fr;
   gap: 3px;
   padding: 3px;
-  border-radius: 11px;
-  background: hsl(228 35% 95%);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
 }
 
 .login-tabs button {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 9px;
   color: hsl(225 12% 45%);
   background: transparent;
@@ -58,9 +58,9 @@
 
 .login-tabs button.active {
   color: var(--color-purple);
-  background: white;
-  box-shadow: 0 3px 9px rgb(31 36 68 / 8%);
-  font-weight: 750;
+  background: var(--color-surface-solid);
+  box-shadow: var(--shadow-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .login-card form,
@@ -76,14 +76,14 @@
 .login-card label > span {
   color: hsl(225 15% 37%);
   font-size: 0.65rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .login-card input {
   min-width: 0;
   height: 42px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0 11px;
   outline: 0;
   font: inherit;
@@ -102,13 +102,13 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0 14px;
   color: white;
   background: var(--color-purple);
   cursor: pointer;
   font-size: 0.72rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
 }
 
@@ -119,11 +119,11 @@
 
 .login-error {
   margin: 0;
-  border: 1px solid #f2bdc7;
-  border-radius: 9px;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
-  color: #a52e46 !important;
-  background: #fff2f5;
+  color: var(--color-danger) !important;
+  background: var(--color-danger-bg);
 }
 
 @media (max-width: 680px) {
@@ -133,7 +133,7 @@
   }
 
   .login-card {
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 18px;
   }
 }

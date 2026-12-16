@@ -51,11 +51,11 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   border: 1px solid var(--color-border);
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   padding: 9px;
   background: rgb(255 255 255 / 90%);
-  box-shadow: 0 5px 16px rgb(36 42 76 / 4%);
-  transition: 150ms ease;
+  box-shadow: var(--shadow-sm);
+  transition: var(--duration-base) ease;
 }
 
 .tag-card:hover {
@@ -65,7 +65,7 @@
 
 .tag-card.selected {
   border-color: color-mix(in srgb, var(--color-purple) 40%, white);
-  background: hsl(248 75% 97%);
+  background: var(--color-brand-softer);
 }
 
 .tag-card > button:first-child {
@@ -77,8 +77,8 @@
   color: var(--color-text);
   background: transparent;
   cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
   text-align: left;
 }
 
@@ -89,7 +89,7 @@
 
 .tag-card small {
   align-self: center;
-  color: hsl(225 12% 49%);
+  color: var(--color-text-muted);
   font-size: 0.63rem;
 }
 
@@ -101,12 +101,12 @@
 
 .tag-actions button {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 5px 8px;
   color: hsl(225 15% 38%);
   background: hsl(225 35% 95%);
   cursor: pointer;
-  font-size: 0.62rem;
+  font-size: var(--font-size-2xs);
 }
 
 .tag-edit {
@@ -119,14 +119,14 @@
   min-width: 0;
   flex: 1;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 7px 9px;
   font: inherit;
 }
 
 .tag-edit button {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding-inline: 9px;
   color: white;
   background: var(--color-purple);
@@ -145,24 +145,24 @@
 }
 
 .organization-message {
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 9px 11px;
   color: hsl(2 62% 38%);
   background: hsl(2 80% 96%);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .search-host {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--z-search);
   display: grid;
   place-items: start center;
   padding: min(12vh, 100px) 16px 16px;
   background: rgb(19 23 42 / 28%);
   opacity: 0;
   pointer-events: none !important;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--duration-base) ease;
 }
 
 .search-host.open {
@@ -177,11 +177,11 @@
   flex-direction: column;
   border: 1px solid var(--color-border);
   border-radius: 18px;
-  background: white;
+  background: var(--color-surface-solid);
   box-shadow: 0 26px 80px rgb(27 31 58 / 25%);
   overflow: hidden;
   translate: 0 -8px;
-  transition: translate 0.15s ease;
+  transition: translate var(--duration-base) ease;
 }
 
 .search-host.open .search-panel {
@@ -210,12 +210,12 @@
 
 .search-input-row button {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 5px 7px;
   color: hsl(225 12% 45%);
   background: hsl(225 35% 95%);
   cursor: pointer;
-  font-size: 0.62rem;
+  font-size: var(--font-size-2xs);
 }
 
 .search-results {
@@ -230,7 +230,7 @@
 .search-panel-footer {
   padding: 8px 10px;
   border-top: 1px solid var(--color-border);
-  background: hsl(228 45% 98%);
+  background: var(--color-surface-hover);
 }
 .search-panel-footer button {
   width: 100%;
@@ -238,13 +238,13 @@
   align-items: center;
   justify-content: space-between;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   color: var(--color-purple);
   background: transparent;
   cursor: pointer;
   font-size: 0.65rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
   text-align: left;
 }
 
@@ -254,7 +254,7 @@
   align-items: center;
   gap: 10px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 9px 10px;
   color: var(--color-text);
   background: transparent;
@@ -265,7 +265,7 @@
 .search-result:hover,
 .search-result:focus-visible {
   outline: 0;
-  background: hsl(248 75% 97%);
+  background: var(--color-brand-softer);
 }
 
 .search-result > span:first-child {
@@ -273,9 +273,9 @@
   height: 34px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--color-purple);
-  background: hsl(248 75% 96%);
+  background: var(--color-brand-soft);
 }
 
 .search-result div {
@@ -293,7 +293,7 @@
 
 .search-result small,
 .search-empty {
-  color: hsl(225 12% 49%);
+  color: var(--color-text-muted);
   font-size: 0.65rem;
 }
 

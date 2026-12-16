@@ -13,10 +13,10 @@
   align-items: center;
   gap: 10px;
   border: 1px solid color-mix(in srgb, var(--color-purple) 28%, white);
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   padding: 0 13px;
   color: var(--color-purple);
-  background: white;
+  background: var(--color-surface-solid);
   box-shadow: 0 7px 22px rgb(42 36 92 / 6%);
 }
 .full-search input {
@@ -29,13 +29,13 @@
 }
 .full-search button {
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 7px 11px;
   color: white;
   background: var(--color-purple);
   cursor: pointer;
   font-size: 0.65rem;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 .full-search-filters {
   display: flex;
@@ -45,10 +45,10 @@
 }
 .full-search-filters button {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 7px 9px;
   color: hsl(225 12% 45%);
-  background: hsl(228 35% 95%);
+  background: var(--color-surface-muted);
   cursor: pointer;
   font-size: 0.61rem;
 }
@@ -58,8 +58,8 @@
 }
 .full-search-filters span {
   margin-left: auto;
-  color: hsl(225 12% 49%);
-  font-size: 0.62rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-2xs);
   white-space: nowrap;
 }
 .search-result-list {
@@ -90,13 +90,13 @@
   justify-content: center;
   gap: 7px;
   border: 1px solid var(--color-border);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 0 13px;
   color: hsl(230 35% 22%);
-  background: white;
+  background: var(--color-surface-solid);
   cursor: pointer;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
   text-decoration: none;
 }
 
@@ -116,8 +116,8 @@
   gap: 24px;
   padding: 16px 18px;
   border: 1px solid color-mix(in srgb, var(--color-purple) 20%, white);
-  border-radius: 13px;
-  background: linear-gradient(100deg, hsl(248 75% 97%), white);
+  border-radius: var(--radius-md);
+  background: linear-gradient(100deg, var(--color-brand-softer), white);
 }
 .today-progress > div {
   display: flex;
@@ -130,14 +130,14 @@
 }
 .today-progress span {
   color: hsl(225 12% 48%);
-  font-size: 0.62rem;
+  font-size: var(--font-size-2xs);
 }
 .today-progress > i {
   max-width: 430px;
   height: 7px;
   flex: 1;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: hsl(240 20% 91%);
 }
 .today-progress b {
@@ -160,7 +160,7 @@
 }
 
 .retrieval-section > header h3 {
-  font-size: 0.78rem;
+  font-size: var(--font-size-base);
 }
 
 .retrieval-section > header small {
@@ -182,9 +182,9 @@
   height: 52px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--color-purple);
-  background: hsl(248 75% 96%);
+  background: var(--color-brand-soft);
 }
 
 @media (max-width: 680px) {

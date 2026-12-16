@@ -23,14 +23,14 @@
 .workspace-menu-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: var(--z-dropdown);
   border: 0;
   background: transparent;
 }
 
 .workspace-popover {
   position: absolute;
-  z-index: 31;
+  z-index: var(--z-popover);
   bottom: -4px;
   left: 56px;
   width: min(340px, calc(100vw - 88px));
@@ -59,7 +59,7 @@
 .workspace-popover header span {
   color: hsl(225 14% 47%);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -85,7 +85,7 @@
   gap: 9px;
   width: 100%;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   background: transparent;
   padding: 7px;
   cursor: pointer;
@@ -99,13 +99,13 @@
 
 .workspace-list strong {
   font-size: 0.82rem;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 
 .workspace-list small {
   color: var(--color-purple);
   font-size: 0.66rem;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .workspace-form {
@@ -118,26 +118,26 @@
 .workspace-form input {
   min-width: 0;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 8px 10px;
 }
 
 .workspace-form button {
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 0 12px;
   color: white;
   background: var(--color-purple);
   cursor: pointer;
-  font-weight: 700;
+  font-weight: var(--font-weight-strong);
 }
 
 .workspace-error {
   margin-top: 8px;
   padding: 8px 10px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   color: #a82d46;
-  background: #fff0f3;
+  background: var(--color-danger-bg-soft);
   font-size: 0.72rem;
 }
 
@@ -155,10 +155,10 @@
   align-items: center;
   gap: 5px;
   padding: 7px 8px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   color: hsl(225 14% 38%);
-  font-size: 0.7rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .workspace-popover footer button:hover {
@@ -169,11 +169,11 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 7px 8px;
   color: var(--color-purple);
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
 }
 
@@ -182,7 +182,7 @@
 }
 
 .workspace-popover footer button.danger {
-  color: #b5354c;
+  color: var(--color-danger-strong);
 }
 
 .workspace-popover footer button:disabled {

@@ -23,7 +23,7 @@
 }
 .area-breadcrumb a {
   color: var(--color-purple);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
 }
 .area-breadcrumb span {
@@ -43,13 +43,13 @@
   justify-content: center;
   gap: 7px;
   border: 1px solid var(--color-border);
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   padding: 0 13px;
   color: hsl(230 35% 22%);
-  background: white;
+  background: var(--color-surface-solid);
   cursor: pointer;
-  font-size: 0.7rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
 }
 .area-detail-actions .primary-action {
@@ -67,7 +67,7 @@
   overflow: hidden;
   padding: 20px 25px 20px 16px;
   border: 1px solid color-mix(in srgb, var(--_area-color) 22%, white);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   background: linear-gradient(
     115deg,
     color-mix(in srgb, var(--_area-color) 9%, white),
@@ -103,7 +103,7 @@
 }
 .area-summary-art svg {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 .area-summary-copy {
   min-width: 0;
@@ -137,10 +137,10 @@
 }
 .area-detail-error {
   padding: 9px 12px;
-  border: 1px solid #f2bdc7;
-  border-radius: 10px;
-  color: #a52e46;
-  background: #fff2f5;
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
   font-size: 0.72rem;
 }
 .area-toolbar {
@@ -158,9 +158,9 @@
   gap: 8px;
   padding: 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  color: hsl(225 12% 49%);
-  background: white;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  background: var(--color-surface-solid);
 }
 .area-toolbar input {
   min-width: 0;
@@ -169,18 +169,18 @@
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 .area-type-tabs {
   display: flex;
   gap: 3px;
   padding: 3px;
-  border-radius: 10px;
-  background: hsl(228 35% 95%);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
 }
 .area-type-tabs button {
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 7px 9px;
   color: hsl(225 12% 45%);
   background: transparent;
@@ -189,9 +189,9 @@
 }
 .area-type-tabs button.active {
   color: var(--color-purple);
-  background: white;
-  box-shadow: 0 3px 9px rgb(31 36 68 / 8%);
-  font-weight: 750;
+  background: var(--color-surface-solid);
+  box-shadow: var(--shadow-xs);
+  font-weight: var(--font-weight-bold);
 }
 .area-table-head {
   display: grid;
@@ -216,7 +216,7 @@
   align-content: start;
   overflow-y: auto;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgb(255 255 255 / 88%);
 }
 .area-family {
@@ -238,7 +238,7 @@
   cursor: pointer;
   font-size: 0.64rem;
   outline: none;
-  transition: background 120ms ease;
+  transition: background var(--duration-fast) ease;
 }
 .area-table-row:hover,
 .area-table-row:focus-visible {
@@ -299,7 +299,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: hsl(225 12% 48%);
   background: transparent;
   cursor: pointer;
@@ -328,7 +328,7 @@
   flex: 0 0 20px;
   display: grid;
   place-items: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .area-row-icon {
   color: hsl(248 44% 50%);
@@ -337,7 +337,7 @@
 .area-row-check {
   border: 1px solid hsl(228 16% 75%);
   color: white;
-  background: white;
+  background: var(--color-surface-solid);
   cursor: pointer;
   font-size: 0.61rem;
   font-weight: 800;
@@ -357,7 +357,7 @@
   display: inline-flex;
   align-items: center;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 3px 6px;
   line-height: 1;
   text-overflow: ellipsis;
@@ -368,8 +368,8 @@
   background: hsl(228 28% 94%);
 }
 .area-status-badge {
-  color: hsl(155 43% 29%);
-  background: hsl(151 46% 93%);
+  color: var(--color-success);
+  background: var(--color-success-bg);
 }
 .area-col-status,
 .area-date-cell {
@@ -387,26 +387,26 @@
   min-height: 20px;
   display: grid;
   place-items: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 4px 7px;
   color: hsl(225 12% 50%);
   background: transparent;
   line-height: 1;
 }
 .area-priority-pill.priority-high {
-  color: #c32e49;
-  background: #fff0f3;
-  font-weight: 750;
+  color: var(--color-priority-high);
+  background: var(--color-danger-bg-soft);
+  font-weight: var(--font-weight-bold);
 }
 .area-priority-pill.priority-medium {
-  color: hsl(36 80% 34%);
-  background: hsl(40 92% 93%);
-  font-weight: 750;
+  color: var(--color-priority-medium);
+  background: var(--color-priority-medium-bg);
+  font-weight: var(--font-weight-bold);
 }
 .area-priority-pill.priority-low {
-  color: hsl(151 52% 32%);
-  background: hsl(148 55% 92%);
-  font-weight: 750;
+  color: var(--color-priority-low);
+  background: var(--color-success-bg);
+  font-weight: var(--font-weight-bold);
 }
 .area-row-tags {
   display: flex;
@@ -421,7 +421,7 @@
   align-items: center;
   max-width: 72px;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 3px 6px;
   color: hsl(248 43% 42%);
   background: hsl(248 70% 96%);
@@ -454,25 +454,25 @@
   height: 52px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--color-purple);
-  background: hsl(248 75% 96%);
+  background: var(--color-brand-soft);
 }
 .area-detail-empty p {
   max-width: 360px;
   color: hsl(225 14% 45%);
-  font-size: 0.75rem;
+  font-size: var(--font-size-sm);
 }
 .area-detail-empty button,
 .area-detail-empty a {
   margin-top: 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 9px 13px;
   color: white;
   background: var(--color-purple);
   cursor: pointer;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   text-decoration: none;
 }
 @media (max-width: 900px) {
