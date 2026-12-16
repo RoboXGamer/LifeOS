@@ -238,7 +238,6 @@ export default function Areas() {
                     />
                   </div>
                   <div class="area-title">
-                    <Icon name={area().icon as IconName} />
                     <h3>{area().name}</h3>
                     <div class="area-actions">
                       <button
@@ -284,7 +283,6 @@ export default function Areas() {
                   <Icon name="folder" size={40} strokeWidth={1.3} />
                 </div>
                 <div class="area-title">
-                  <Icon name="folder" />
                   <input
                     ref={inlineCreate.inputRef}
                     value={inlineCreate.name()}
@@ -347,7 +345,6 @@ export function AreaEditor(props: {
             <Icon name={icon()} size={40} strokeWidth={1.3} />
           </div>
           <div class="area-edit-preview__title">
-            <Icon name={icon()} size={18} />
             <span>{name().trim() || "Unnamed Area"}</span>
           </div>
         </div>

@@ -255,7 +255,8 @@ Last updated: 2026-12-16
 
 ### 2026-12-16 — Inbox count badge: perfect circle, bold font, digit center-aligned, aur "Inbox" text ke mid-center mein aligned
 
-- **Status:** open
+- **Status:** done
+- **Done (2026-12-16):** `.inbox-count` square-box ban gaya — 24px height/min-width, `border-radius: 50%`, padding-inline 6px, inline-flex se dono axes par centered digit, `line-height: 1`, `font-weight: var(--font-weight-bold)`, 0.7rem + tabular-nums. Single digit par perfect circle (measured 24×24), 2+ digit par height same rakhte hue pill mein gracefully badhta hai (measured 25×24 at "12"). Color/background tint unchanged. Title-row ka `align-items: center` badge ko "Inbox" text ke mid-center par rakhta hai — screenshot verified.
 - **Gist (user wording):** "make this a proper PERFECT CIRCLE WITH A BOLD FONT AND CENTER ALIGNED BETTER UI FOR THE COUNT" + "align it mid center with the INBOX Text" (attached screenshot: "Inbox" title ke side mein halke purple oval pill ke andar chhota sa "0" — digit halka aur oval mein off-center lag raha hai)
 - **Context / kyun:** Count ko header title ke side lane wala kaam ho gaya hai (upar wali entries done hain), lekin puraani pill styling waisi ki waisi carry ho gayi hai — chhota oval (`min-width: 22px`, `padding: 1px 6px`, radius-full) jismein ~9px ka halka digit baittha hai, jo na circle lagta hai na thik se center hua. User ko do alignments ek saath perfect chahiye: (1) digit badge ke **andar** horizontal + vertical center mein, bold font mein; (2) badge khud "Inbox" text ke **mid-center** mein aligned — title ke saath ek hi optical line par, upar-neeche khiska hua nahi.
 - **Affected area / files:**
@@ -276,7 +277,8 @@ Last updated: 2026-12-16
 
 ### 2026-12-16 — Area card mein text ke left wala extra dusra (chhota) icon hatana
 
-- **Status:** open
+- **Status:** done
+- **Done (2026-12-16):** Real card, inline-create form, aur edit-modal preview — teeno jagah se title ke left wala chhota duplicate icon hata diya; sirf deco block ka bada icon rehta hai, title text seedha padding se shuru hota hai. Grid + list dono views aur inline form screenshot se verified.
 - **Gist (user wording):** "remove this extra 2nd icon joh text ke left mai hai not needed that one then" (attached screenshot: Areas page list view — "College" area row mein left purple deco block mein bada folder icon, aur uske baad title text "College" ke bilkul left ek aur chhota folder icon)
 - **Context / kyun:** Har area card par usi ka icon **do baar** dikhta hai: ek bada icon deco block mein (list view mein left purple block, grid view mein upar wale deco hisse mein), aur wahi icon chhota karke title text ke left mein bhi (`.area-title` row mein). Dusra icon pure duplication hai — deco wala icon pehle se area ki pehchan (icon + color) deta hai, title ke paas chhota version na koi nayi info deta hai na saaf lagta hai. Use hata kar title text seedha area-title ki padding se shuru hoga.
 - **Affected area / files:**

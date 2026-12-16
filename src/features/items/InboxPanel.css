@@ -104,13 +104,19 @@
 }
 
 .inbox-count {
-  min-width: 22px;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 6px;
+  border-radius: 50%;
   color: var(--color-purple);
   background: color-mix(in srgb, var(--color-purple) 10%, white);
-  font-size: 0.59rem;
-  text-align: center;
+  font-size: 0.7rem;
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .inbox-panel header h2 {
