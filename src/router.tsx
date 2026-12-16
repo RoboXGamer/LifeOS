@@ -46,8 +46,6 @@ const routes = defineRoutes([
       { path: "/areas/:areaId", component: AreaDetail },
       { path: "/areas/:areaId/calendar", component: AreaCalendar },
       { path: "/agenda", component: Agenda },
-      { path: "/today", component: Agenda },
-      { path: "/upcoming", component: Agenda },
       { path: "/tags", component: Tags },
       { path: "/archive", component: Archive },
       { path: "/collaboration", component: Collaboration },

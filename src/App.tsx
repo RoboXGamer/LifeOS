@@ -49,11 +49,7 @@ function AppShell(props: ParentProps) {
   const navActive = (id: (typeof navItems)[number]["id"]) =>
     id === "areas"
       ? location.pathname.startsWith("/app/areas")
-      : id === "agenda"
-        ? ["/app/today", "/app/upcoming", "/app/agenda"].includes(
-            location.pathname,
-          )
-        : location.pathname === `/app/${id}`;
+      : location.pathname === `/app/${id}`;
   const closeInbox = (returnFocus = true) => {
     toggleInbox(false);
     if (returnFocus) {
