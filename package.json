@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "ready": "pnpm run format:check && pnpm run build",
-    "test:motion": "vitest run tests/motion-identity.test.ts"
+    "test:motion": "vitest run tests/motion-identity.test.ts tests/motion-clock.test.ts"
   },
   "dependencies": {
     "@convex-dev/better-auth": "0.13.1",

@@ -7,17 +7,21 @@
 } from "solid-js";
 import { animatePanelIn, animatePanelOut, type MotionHandle } from "./engine";
 import { getMotionPolicy, prefersReducedMotion } from "./policy";
+import { afterMotion } from "./clock";
 
 /** Logical close is immediate. Only inert presentation survives the short exit. */
 export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
   const [present, setPresent] = createSignal(untrack(open));
   let element: HTMLElement | undefined;
   let animation: MotionHandle | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancelTimer: (() => void) | undefined;
+  let finishExit: (() => void) | undefined;
   let disposed = false;
   let generation = 0;
   const clear = (preserve = false) => {
-    clearTimeout(timer);
+    cancelTimer?.();
+    cancelTimer = undefined;
+    finishExit = undefined;
     if (preserve) animation?.interrupt();
     else animation?.cancel();
     animation = undefined;
@@ -39,23 +43,31 @@ export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
     } else if (present()) {
       const finish = () => {
         if (disposed || current !== generation || open()) return;
-        clearTimeout(timer);
+        cancelTimer?.();
+        cancelTimer = undefined;
+        finishExit = undefined;
         setPresent(false);
       };
       // The fallback also works in a background tab or when a tween is killed.
-      timer = setTimeout(finish, getMotionPolicy().exit * 1000 + 60);
+      finishExit = finish;
+      cancelTimer = afterMotion(getMotionPolicy().exit * 1000 + 60, finish);
       if (element)
         animation = animatePanelOut(element, finish, {
           x: direction * getMotionPolicy().distancePanel,
         });
-      if (prefersReducedMotion()) finish();
+      if (prefersReducedMotion() || document.hidden) finish();
     }
   };
   createEffect(open, update);
-  onSettled(() => () => {
-    disposed = true;
-    generation++;
-    clear();
+  onSettled(() => {
+    const settle = () => finishExit?.();
+    window.addEventListener("lifeos-motion-settle", settle);
+    return () => {
+      window.removeEventListener("lifeos-motion-settle", settle);
+      disposed = true;
+      generation++;
+      clear();
+    };
   });
   return {
     present,

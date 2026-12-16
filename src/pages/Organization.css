@@ -331,7 +331,6 @@
 }
 
 .search-panel {
-  width: min(620px, 100%);
   max-height: min(620px, 78vh);
   display: flex;
   flex-direction: column;
@@ -340,8 +339,6 @@
   background: var(--color-surface-solid);
   box-shadow: 0 26px 80px rgb(27 31 58 / 25%);
   overflow: hidden;
-  translate: 0 -8px;
-  transition: translate var(--duration-base) ease;
 }
 
 .search-input-row {
@@ -477,11 +474,5 @@
   .search-panel {
     max-height: 82vh;
     border-radius: 17px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .search-panel {
-    transition: none;
   }
 }

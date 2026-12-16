@@ -1,4 +1,5 @@
-﻿import { createEffect, createSignal } from "solid-js";
+import { motionNow } from "./clock";
+import { createEffect, createSignal } from "solid-js";
 import { attachMotionSurface } from "./list";
 
 /** Create in the component body. Ref callbacks only assign the internal node. */
@@ -11,7 +12,7 @@ export function createMotionRef() {
     return attachMotionSurface(element);
   });
   return (element: HTMLElement) => {
-    element.dataset.motionEnteredAt = String(performance.now());
+    element.dataset.motionEnteredAt = String(motionNow());
     setNode(element);
   };
 }

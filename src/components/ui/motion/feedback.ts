@@ -1,3 +1,4 @@
+import { motionNow } from "./clock";
 import { createEffect, createSignal, type Accessor } from "solid-js";
 import { animateEnter } from "./engine";
 
@@ -28,7 +29,7 @@ export function createRegionRef(key: Accessor<unknown>) {
     () => ({ node: node(), key: key() }),
     ({ node }) => {
       if (!node) return;
-      node.dataset.motionEnteredAt = String(performance.now());
+      node.dataset.motionEnteredAt = String(motionNow());
       const animation = animateEnter([node], {
         fadeOnly: true,
         stagger: false,

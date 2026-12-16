@@ -26,6 +26,42 @@ Normal mode continues to honor OS reduced motion. Changes settle active work,
 clear owned transforms and finalize outgoing panels. No user settings screen was
 added.
 
+## Development slow motion
+
+Open the app on the Vite development server, then use DevTools Console:
+
+```js
+lifeosMotion.speed(0.1); // 10% playback (ten times slower)
+lifeosMotion.speed(0.25); // 25%, including animations already running
+lifeosMotion.status(); // Current speed and pending presentation timers
+lifeosMotion.reset(); // Resume 100%, preserving current progress
+```
+
+Rates from 0.05 to 1 are accepted. Keep Chrome's Animations panel at 100%
+while using this control, so CSS animations are not slowed a second time.
+
+The development-only API retimes owned GSAP animations and shared
+`lifeos-*` CSS animations (dialogs, overlays and skeletons).
+A shared presentation clock reschedules remaining exit fallbacks, retained
+payload deadlines and list snapshot captures whenever speed changes. Parent
+entrance timestamps use the same clock. Rate changes preserve progress without
+forcing active animations to finish.
+
+Logical close and inert state remain immediate. Reduced motion, off mode and
+hidden-tab settlement still finalize outgoing presentation, including retained
+parents that have no GSAP element. Backend calls, identity's 250ms deadline,
+loading's 100ms visibility threshold and input/scroll cooldowns retain real time.
+
+Visual verification also removed Search's obsolete translation/width override and applied the existing modal/search stacking tokens, so the debug view stays centered and above mobile navigation.
+
+The control resets when the app shell unmounts or the page reloads. No setting is
+stored and no product controls are added. The console API and CSS instrumentation
+are absent from production bundles.
+
+Timing regression tests: `pnpm test:motion`. Browser evidence for 10% GSAP/CSS
+exits, live speed changes, slow list movement, reduced-motion cleanup and
+desktop/mobile Search is in the audit trace directory's `slow-motion/` folder.
+
 | Concern                     | Implementation                                                                                                                                                                                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Initial data                | The existing Convex subscription exposes ready/status metadata. Provider stores retain their seeds. A seed is never treated as a confirmed empty result.                                                                                                                              |
@@ -67,7 +103,7 @@ The implementation follows GSAP's documented
 [Flip configuration](https://gsap.com/docs/v3/Plugins/Flip/).
 
 Validation includes the production build, formatting, Convex typecheck and all
-17 identity/collaboration unit tests. The build retains Vite's existing chunk-size warning (main JavaScript: 626.12 kB, 207.19 kB gzip). The browser fixture in
+23 clock/identity/collaboration unit tests. The build retains Vite's existing chunk-size warning (main JavaScript: 627.15 kB, 207.58 kB gzip). The browser fixture in
 [tests/browser/motion-fixture.tsx](../tests/browser/motion-fixture.tsx) exercises
 readiness, cached results, skip/error/disposal, focused ID handoff, bounded Flip,
 500 rows, metadata silence, scroll suppression, retained dialog close, interrupted

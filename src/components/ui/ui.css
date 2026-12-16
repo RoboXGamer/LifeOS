@@ -239,12 +239,14 @@
 
 .ui-dialog-overlay {
   position: fixed;
+  z-index: var(--z-modal);
   inset: 0;
   background: rgb(19 23 42 / 35%);
 }
 
 .ui-dialog-content {
   position: fixed;
+  z-index: var(--z-modal);
   top: 50%;
   left: 50%;
   translate: -50% -50%;
@@ -323,6 +325,7 @@
 }
 
 .ui-dialog-content--search {
+  z-index: var(--z-search);
   top: min(12vh, 100px);
   translate: -50% 0;
   width: min(620px, calc(100% - 32px));

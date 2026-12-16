@@ -2,6 +2,8 @@
 import { Flip } from "gsap/Flip";
 import { CustomEase } from "gsap/CustomEase";
 import { getMotionPolicy, motionLimits, prefersReducedMotion } from "./policy";
+import { motionClock, motionNow } from "./clock";
+import { mountMotionDebug } from "./debug";
 
 gsap.registerPlugin(Flip, CustomEase);
 const eases = new Map<string, ReturnType<typeof CustomEase.create>>();
@@ -16,9 +18,10 @@ export interface MotionHandle {
   cancel: () => void;
   interrupt: () => void;
 }
-const active = new Set<MotionHandle>();
+const active = new Set<MotionHandle & { retime: (rate: number) => void }>();
 export function settleMotion() {
   for (const handle of [...active]) handle.finish();
+  window.dispatchEvent(new Event("lifeos-motion-settle"));
 }
 
 /** Read-only diagnostics used by browser regression and performance checks. */
@@ -34,6 +37,11 @@ export function motionDiagnostics() {
 
 /** One media scope per mounted app, never one listener per row. */
 export function mountMotionEnvironment() {
+  const disposeDebug = import.meta.env.DEV
+    ? mountMotionDebug((rate) =>
+        active.forEach((handle) => handle.retime(rate)),
+      )
+    : undefined;
   const media = gsap.matchMedia();
   media.add(
     {
@@ -52,6 +60,7 @@ export function mountMotionEnvironment() {
   return () => {
     media.revert();
     settleMotion();
+    disposeDebug?.();
     document.removeEventListener("visibilitychange", changed);
     window.removeEventListener("lifeos-motion-change", changed);
   };
@@ -76,7 +85,10 @@ function owned(
     active.delete(handle);
     done?.();
   };
-  const handle: MotionHandle = {
+  const handle: MotionHandle & { retime: (rate: number) => void } = {
+    retime: (rate) => {
+      animation?.timeScale(rate);
+    },
     finish,
     interrupt() {
       if (ended) return;
@@ -97,6 +109,7 @@ function owned(
   context.add(() => {
     animation = build(finish);
   });
+  if (!ended) animation?.timeScale(motionClock.speed);
   if (prefersReducedMotion() || document.hidden) finish();
   return handle;
 }
@@ -180,7 +193,7 @@ export function animatePanelIn(
   resume = false,
 ) {
   if (!element || prefersReducedMotion() || document.hidden) return;
-  (element as HTMLElement).dataset.motionEnteredAt = String(performance.now());
+  (element as HTMLElement).dataset.motionEnteredAt = String(motionNow());
   const p = getMotionPolicy();
   return owned([element], (done) =>
     resume

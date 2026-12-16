@@ -1,4 +1,5 @@
-﻿import {
+import { afterMotion, motionNow } from "./clock";
+import {
   animateEnter,
   captureFlip,
   playFlip,
@@ -167,7 +168,7 @@ export function attachListMotion(
     const parentEntering =
       initial &&
       panel &&
-      performance.now() - Number(panel.dataset.motionEnteredAt) <
+      motionNow() - Number(panel.dataset.motionEnteredAt) <
         getMotionPolicy().panel * 1000;
     const shouldSkip = blocked() || parentEntering || all.length > 500;
     const entrants = visible.filter((el) => !history.has(key(el)));
@@ -236,14 +237,15 @@ export function attachListMotion(
       );
       snapshot = captureFlip(nodes);
     };
-    clearTimeout(captureTimer);
-    captureTimer = setTimeout(
+    cancelCapture?.();
+    const policy = getMotionPolicy();
+    cancelCapture = afterMotion(
+      Math.max(policy.move, policy.enter + policy.staggerCap) * 1000 + 30,
       capture,
-      (getMotionPolicy().enter + getMotionPolicy().staggerCap) * 1000 + 30,
     );
     if (all.length) initial = false;
   };
-  let captureTimer: ReturnType<typeof setTimeout>;
+  let cancelCapture: (() => void) | undefined;
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(refresh);
   };
@@ -254,7 +256,7 @@ export function attachListMotion(
     snapshot = undefined;
     previous.clear();
     cancel();
-    clearTimeout(captureTimer);
+    cancelCapture?.();
     schedule();
   };
   const changed = () => {
@@ -287,7 +289,7 @@ export function attachListMotion(
     () => {
       disposed = true;
       cancelAnimationFrame(frame);
-      clearTimeout(captureTimer);
+      cancelCapture?.();
       observer.disconnect();
       resize.disconnect();
       cancel();
