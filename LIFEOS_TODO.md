@@ -65,7 +65,8 @@ Last updated: 2026-12-16
 
 ### 2026-12-16 — Archive main sidebar tab nahi hona chahiye, deeper secondary jagah rakhna hai
 
-- **Status:** clarifying (direction clear, exact placement abhi pick nahi)
+- **Status:** done
+- **Done (2026-12-16):** Placement decision (user ke "DO IT ALL" par implementer ne liya): Archive sidebar se hata kar avatar popup mein "Archived" link row rakhi (footer ke workspace-"Archive" action se label alag taaki clash na ho). Route/page unchanged. Workspaces wali entry ke saath implement hua — sidebar ab 4 main tabs (Areas, Today, Upcoming, Tags) par hai. Verified: popup se Archived → `/app/archive`.
 - **Gist (user wording):** "Archive ek main tab nahi hona chahiye, like user ko woh frequently nahi chahiye, toh woh kahi na kahi humme deeper settings ya profile ke under three hamburger ya kahi rakhna hai. Archive page rahega but woh main sidebar mai main tab nahi hai yeh note karo."
 - **Context / kyun:** Archive infrequent-use hai — roz ke tabs (Areas, Workspaces, Today, Upcoming, Tags) ke saath main icon rail mein ek prime spot lena clutter hai. Page khud permanently rahega (archived items/areas/workspaces restore karne ke liye zaroori utility hai), bas uska entry point main navigation se hata ke secondary/deeper jagah pe jayega jahan user ko kabhi-kabhi dhundhna pade to mile, lekin roz dikhe nahi.
 - **Affected area / files:**
@@ -201,7 +202,8 @@ Last updated: 2026-12-16
 
 ### 2026-12-16 — Workspaces main sidebar icon hata kar popup mein "Manage Workspaces" row rakhna
 
-- **Status:** open
+- **Status:** done
+- **Done (2026-12-16):** `collaboration` nav item sidebar se hata diya (route/page unchanged); avatar popup mein workspace list ke neeche divider ke saath "Manage Workspaces" link row (users icon) hai, click par popup band hokar `/app/collaboration` khulta hai. Row list ke neeche alag row hai (active row ke beech insert nahi), hamesha dikhti hai. Archive entry ke saath verified.
 - **Gist (user wording):** "instead of having workspaces be a main sidebar icon we need to make a new row under the active workspace in this popup, have 'Manage Workspaces' and woh lekar aayega on this workspaces page" (attached screenshot: avatar "MY" trigger par khula Account popup — header "ACCOUNT / Anonymous", active workspace row "My Life … Active", neeche footer actions Log in / New / Rename / Archive)
 - **Context / kyun:** Roz ka kaam popup mein hi ho jata hai — workspace switch karna active row par click se ho jata hai. Workspaces _page_ (logo/people/settings manage karne wala page) kabhi-kabhi chahiye hota hai, isliye uska main sidebar icon prime spot lene ke layak nahi hai (Archive wali entry jaisi hi soch — sidebar sirf roz ke tabs ke liye). Uske badle popup mein, active workspace row ke seedhe neeche ek "Manage Workspaces" row hogi jo usi page par le jayegi — matlab popup hi workspace-switching + workspace-management dono ka entry point ban jayega, aur sidebar ek icon halka ho jayega.
 - **Affected area / files:**

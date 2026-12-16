@@ -106,6 +106,17 @@ export function WorkspaceMenu() {
             </For>
           </div>
 
+          <div class="workspace-nav-rows">
+            <a href="/app/collaboration" onClick={() => setOpen(false)}>
+              <Icon name="users" size={16} />
+              Manage Workspaces
+            </a>
+            <a href="/app/archive" onClick={() => setOpen(false)}>
+              <Icon name="archive" size={16} />
+              Archived
+            </a>
+          </div>
+
           <Show when={model.error()}>
             {(message) => <Notice tone="error">{message()}</Notice>}
           </Show>

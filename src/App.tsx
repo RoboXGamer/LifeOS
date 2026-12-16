@@ -20,11 +20,9 @@ import { AuthProvider } from "./auth/context";
 
 const navItems = [
   { id: "areas", label: "Areas", icon: "grid" },
-  { id: "collaboration", label: "Workspaces", icon: "users" },
   { id: "today", label: "Today", icon: "checkSquare" },
   { id: "upcoming", label: "Upcoming", icon: "calendar" },
   { id: "tags", label: "Tags", icon: "tag" },
-  { id: "archive", label: "Archive", icon: "archive" },
 ] as const;
 
 function App(props: RouteSectionProps) {

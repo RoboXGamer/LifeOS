@@ -108,6 +108,34 @@
   font-weight: var(--font-weight-strong);
 }
 
+.workspace-nav-rows {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.workspace-nav-rows a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: 0.82rem;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.workspace-nav-rows a:hover {
+  background: color-mix(in srgb, var(--color-purple) 9%, transparent);
+}
+
+.workspace-nav-rows a svg {
+  color: var(--color-purple);
+}
+
 .workspace-form {
   display: grid;
   grid-template-columns: 1fr auto;
