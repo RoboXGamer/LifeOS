@@ -54,7 +54,8 @@ export default function Areas() {
   const items = useItems();
   const panel = useItemPanelRoute();
   const [view, setView] = createSignal<"grid" | "list">("grid");
-  const [editor, setEditor] = createSignal<Doc<"areas"> | "new" | null>(null);
+  const [inlineOpen, setInlineOpen] = createSignal(false);
+  const [inlineName, setInlineName] = createSignal("");
   const [error, setError] = createSignal<string | null>(null);
 
   const activeWorkspaceId = () => workspaces.state.activeWorkspaceId;
@@ -72,14 +73,13 @@ export default function Areas() {
     { key: "_id" },
   );
   const createAreaMutation = createMutation(api.areas.create);
-  const updateAreaMutation = createMutation(api.areas.update);
   const archiveAreaMutation = createMutation(api.areas.setArchived);
 
   const recordFailure = (reason: unknown) => setError(toError(reason).message);
 
   const createArea = action(function* (input: AreaInput) {
     const workspaceId = activeWorkspaceId();
-    if (!workspaceId) return;
+    if (!workspaceId) return false;
     setError(null);
     const now = Date.now();
     const tempId = `temp-${nanoid()}` as Id<"areas">;
@@ -99,25 +99,10 @@ export default function Areas() {
     });
     try {
       yield createAreaMutation({ workspaceId, ...input });
+      return true;
     } catch (reason) {
       recordFailure(reason);
-    }
-  });
-
-  const updateArea = action(function* (areaId: Id<"areas">, input: AreaInput) {
-    setError(null);
-    const expectedUpdatedAt = areas.find(
-      (area) => area._id === areaId,
-    )?.updatedAt;
-    if (expectedUpdatedAt === undefined) return;
-    setAreas((draft) => {
-      const area = draft.find((item) => item._id === areaId);
-      if (area) Object.assign(area, input, { updatedAt: Date.now() });
-    });
-    try {
-      yield updateAreaMutation({ areaId, expectedUpdatedAt, ...input });
-    } catch (reason) {
-      recordFailure(reason);
+      return false;
     }
   });
 
@@ -131,16 +116,32 @@ export default function Areas() {
     }
   });
 
-  const saveArea = (input: AreaInput) => {
-    const current = editor();
-    if (current === "new") createArea(input);
-    else if (current) updateArea(current._id, input);
-    queueMicrotask(() => setEditor(null));
+  let inlineInput!: HTMLInputElement;
+  let addCardButton!: HTMLButtonElement;
+
+  const cancelInlineCreate = () => {
+    setInlineName("");
+    setInlineOpen(false);
+    queueMicrotask(() => addCardButton?.focus());
   };
 
-  const openEditor = (value: Doc<"areas"> | "new") => {
-    panel.close();
-    setEditor(value);
+  const submitInlineCreate = async (event: SubmitEvent) => {
+    event.preventDefault();
+    const name = inlineName().trim();
+    if (!name) return;
+    setInlineOpen(false);
+    const saved = await createArea({
+      name,
+      icon: "folder",
+      color: areaColors[0],
+    });
+    if (saved) {
+      setInlineName("");
+    } else {
+      setInlineName(name);
+      setInlineOpen(true);
+      queueMicrotask(() => inlineInput?.focus());
+    }
   };
 
   const moveInboxItem = (itemId: string, areaId: Id<"areas">) => {
@@ -253,13 +254,6 @@ export default function Areas() {
                     <div class="area-actions">
                       <button
                         type="button"
-                        aria-label={`Edit ${area().name}`}
-                        onClick={() => openEditor({ ...area() })}
-                      >
-                        <Icon name="edit" size={16} />
-                      </button>
-                      <button
-                        type="button"
                         aria-label={`Archive ${area().name}`}
                         disabled={
                           workspaces.activeWorkspace()?.role !== "owner"
@@ -273,27 +267,58 @@ export default function Areas() {
                 </article>
               )}
             </For>
-            <button
-              type="button"
-              class="area-add-card"
-              aria-label="Create a new Area"
-              onClick={() => openEditor("new")}
+            <Show
+              when={inlineOpen()}
+              fallback={
+                <button
+                  type="button"
+                  ref={addCardButton}
+                  class="area-add-card"
+                  aria-label="Create a new Area"
+                  onClick={() => setInlineOpen(true)}
+                >
+                  <Icon name="plus" size={28} />
+                </button>
+              }
             >
-              <Icon name="plus" size={28} />
-            </button>
+              <form
+                class="area-item area-inline-create"
+                style={{ "--_deco-color": areaColors[0] }}
+                onSubmit={submitInlineCreate}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    cancelInlineCreate();
+                  }
+                }}
+              >
+                <div class="deco">
+                  <div class="deco-blobs">
+                    <span class="shape shape-a" />
+                    <span class="shape shape-b" />
+                  </div>
+                  <Icon name="folder" size={40} strokeWidth={1.3} />
+                </div>
+                <div class="area-title">
+                  <Icon name="folder" />
+                  <input
+                    ref={(element) => {
+                      inlineInput = element;
+                      queueMicrotask(() => element.focus());
+                    }}
+                    value={inlineName()}
+                    maxlength="80"
+                    aria-label="New Area name"
+                    onInput={(event) =>
+                      setInlineName(event.currentTarget.value)
+                    }
+                  />
+                </div>
+              </form>
+            </Show>
           </div>
         </Loading>
       </Errored>
-
-      <Show when={editor()} keyed>
-        {(value) => (
-          <AreaEditor
-            area={value === "new" ? null : (value as Doc<"areas">)}
-            onClose={() => setEditor(null)}
-            onSave={saveArea}
-          />
-        )}
-      </Show>
     </section>
   );
 }
@@ -303,8 +328,8 @@ export function AreaEditor(props: {
   onClose: () => void;
   onSave: (input: AreaInput) => void;
 }) {
-  const mount = document.getElementById("area-inspector-host");
   const initialArea = untrack(() => props.area);
+  const [name, setName] = createSignal(initialArea?.name ?? "");
   const [icon, setIcon] = createSignal<IconName>(
     (initialArea?.icon as IconName) ?? "folder",
   );
@@ -320,31 +345,40 @@ export function AreaEditor(props: {
     });
   };
 
-  if (!mount) return null;
-
   return (
     <Modal
       open={true}
       onOpenChange={(open) => {
         if (!open) props.onClose();
       }}
-      title={props.area ? "Edit Area" : "Create an Area"}
-      description="Give this part of life a clear identity."
-      icon={props.area ? "edit" : "plus"}
+      title="Edit Area"
+      icon="edit"
       showCloseButton
-      docked
-      mount={mount}
-      class="area-dialog"
+      class="ui-dialog-content--wide"
     >
-      <form class="ui-dialog__form" onSubmit={submit}>
+      <form class="ui-dialog__form area-editor-form" onSubmit={submit}>
+        <div
+          class="area-edit-preview"
+          style={{ "--_deco-color": color() }}
+          aria-hidden="true"
+        >
+          <div class="area-edit-preview__deco">
+            <Icon name={icon()} size={40} strokeWidth={1.3} />
+          </div>
+          <div class="area-edit-preview__title">
+            <Icon name={icon()} size={18} />
+            <span>{name().trim() || "Unnamed Area"}</span>
+          </div>
+        </div>
         <Field label="Name">
           <input
             class="ui-input"
             name="name"
-            value={props.area?.name ?? ""}
+            value={name()}
             maxlength="80"
             autofocus
             required
+            onInput={(event) => setName(event.currentTarget.value)}
           />
         </Field>
         <Field label="Description">
@@ -406,7 +440,7 @@ export function AreaEditor(props: {
             Cancel
           </Button>
           <Button variant="primary" type="submit">
-            {props.area ? "Save changes" : "Create Area"}
+            Save changes
           </Button>
         </footer>
       </form>
