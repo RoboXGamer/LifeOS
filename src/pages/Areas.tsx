@@ -7,6 +7,7 @@ import {
   createOptimisticStore,
   createSignal,
   untrack,
+  until,
 } from "solid-js";
 import { nanoid } from "nanoid";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
@@ -102,7 +103,15 @@ export default function Areas() {
       });
     });
     try {
-      yield createAreaMutation({ workspaceId, ...input });
+      const createdId = yield createAreaMutation({ workspaceId, ...input });
+      try {
+        yield until(
+          () => (areaSource() ?? []).some((entry) => entry._id === createdId),
+          { timeout: 10_000 },
+        );
+      } catch {
+        // Confirmation timed out; the live subscription still lands the row.
+      }
       return true;
     } catch (reason) {
       recordFailure(reason);

@@ -1,4 +1,11 @@
-import { createOptimisticStore, createSignal, For, Show } from "solid-js";
+import {
+  action,
+  createOptimisticStore,
+  createSignal,
+  For,
+  Show,
+  until,
+} from "solid-js";
 import { nanoid } from "nanoid";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
@@ -65,7 +72,7 @@ export default function Tags() {
       setError(toError(reason).message);
     }
   };
-  const createTagOptimistic = async (rawName: string): Promise<boolean> => {
+  const createTag = action(function* (rawName: string) {
     const workspaceId = workspaces.state.activeWorkspaceId;
     if (!workspaceId) return false;
     setError(null);
@@ -95,18 +102,26 @@ export default function Tags() {
     });
     setSelected(tempId);
     try {
-      const created = await createTagMutation({
+      const created = yield createTagMutation({
         workspaceId,
         name: displayName,
       });
       setSelected(created._id);
+      try {
+        yield until(
+          () => (source() ?? []).some((tag) => tag._id === created._id),
+          { timeout: 10_000 },
+        );
+      } catch {
+        // Confirmation timed out; the live subscription still lands the row.
+      }
       return true;
     } catch (reason) {
       setError(toError(reason).message);
       return false;
     }
-  };
-  const inlineTag = createInlineCreate(createTagOptimistic);
+  });
+  const inlineTag = createInlineCreate((name) => createTag(name));
 
   return (
     <section class="organization-page">
