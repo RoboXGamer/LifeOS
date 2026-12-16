@@ -19,6 +19,11 @@ import { useWorkspaces } from "../features/workspaces/context";
 import "./Organization.css";
 import "./Retrieval.css";
 
+type TagWithCount = Doc<"tags"> & {
+  itemCount: number;
+  countIsLimited: boolean;
+};
+
 export default function Tags() {
   const workspaces = useWorkspaces();
   const items = useItems();
@@ -39,6 +44,7 @@ export default function Tags() {
   const createTagMutation = createMutation(api.tags.create);
   const [selected, setSelected] = createSignal<string | null>(null);
   const [editing, setEditing] = createSignal<string | null>(null);
+  const [menuFor, setMenuFor] = createSignal<string | null>(null);
   const [name, setName] = createSignal("");
   const [error, setError] = createSignal<string | null>(null);
   const isOwner = () => workspaces.activeWorkspace()?.role === "owner";
@@ -122,12 +128,68 @@ export default function Tags() {
     }
   });
   const inlineTag = createInlineCreate((name) => createTag(name));
+  const [menuPos, setMenuPos] = createSignal({ top: 0, left: 0 });
+  const toggleMenu = (tagId: string, event: MouseEvent) => {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    setMenuPos({
+      top: rect.bottom + 6,
+      left: Math.max(8, Math.min(rect.right - 160, window.innerWidth - 168)),
+    });
+    setMenuFor((current) => (current === tagId ? null : tagId));
+  };
+  const tagMenu = (tag: TagWithCount) => (
+    <div
+      class="tag-pill-menu"
+      role="menu"
+      aria-label={`Actions for ${tag.name}`}
+      style={{ top: `${menuPos().top}px`, left: `${menuPos().left}px` }}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          setMenuFor(null);
+          beginRename(tag._id, tag.name);
+        }}
+      >
+        <Icon name="edit" size={14} /> Rename
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="danger"
+        disabled={tag.itemCount > 0}
+        title={
+          tag.itemCount > 0
+            ? "Remove this Tag from its Items first"
+            : "Delete unused Tag"
+        }
+        onClick={() => {
+          setMenuFor(null);
+          void remove(tag._id);
+        }}
+      >
+        <Icon name="trash" size={14} /> Delete
+      </button>
+    </div>
+  );
 
   return (
     <section class="organization-page">
       <header class="organization-header">
-        <h2>Tags</h2>
+        <div>
+          <h2>Tags</h2>
+          <p class="organization-subtitle">Choose a tag to see its items</p>
+        </div>
       </header>
+      <Show when={menuFor()}>
+        <button
+          type="button"
+          class="tag-menu-backdrop"
+          aria-label="Close tag actions"
+          onClick={() => setMenuFor(null)}
+        />
+      </Show>
       <Show when={error()}>
         {(message) => <Notice tone="error">{message()}</Notice>}
       </Show>
@@ -137,55 +199,59 @@ export default function Tags() {
             {(tag) => (
               <article
                 class={[
-                  "tag-card",
+                  "tag-pill",
                   { selected: selectedTag()?._id === tag()._id },
                 ]}
               >
-                <button type="button" onClick={() => setSelected(tag()._id)}>
-                  <Icon name="tag" size={15} />
-                  <span>{tag().name}</span>
-                </button>
-                <small>{tag().countIsLimited ? "300+" : tag().itemCount}</small>
                 <Show
                   when={editing() === tag()._id}
                   fallback={
-                    <div class="tag-actions">
+                    <>
                       <button
                         type="button"
-                        disabled={
-                          workspaces.activeWorkspace()?.role !== "owner"
-                        }
-                        onClick={() => beginRename(tag()._id, tag().name)}
+                        class="tag-pill__main"
+                        onClick={() => setSelected(tag()._id)}
                       >
-                        Rename
+                        <span class="tag-pill__hash">#</span>
+                        <span class="tag-pill__name">{tag().name}</span>
+                        <span class="tag-pill__count">
+                          {tag().countIsLimited ? "300+" : tag().itemCount}
+                        </span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={
-                          tag().itemCount > 0 ||
-                          workspaces.activeWorkspace()?.role !== "owner"
-                        }
-                        title={
-                          tag().itemCount > 0
-                            ? "Remove this Tag from its Items first"
-                            : "Delete unused Tag"
-                        }
-                        onClick={() => remove(tag()._id)}
-                      >
-                        Delete
-                      </button>
-                    </div>
+                      <Show when={isOwner()}>
+                        <button
+                          type="button"
+                          class="tag-pill__overflow"
+                          aria-label={`Tag actions for ${tag().name}`}
+                          aria-expanded={
+                            menuFor() === tag()._id ? "true" : "false"
+                          }
+                          onClick={(event) => toggleMenu(tag()._id, event)}
+                        >
+                          <Icon name="more" size={15} />
+                        </button>
+                        <Show when={menuFor() === tag()._id}>
+                          {tagMenu(tag())}
+                        </Show>
+                      </Show>
+                    </>
                   }
                 >
                   <form
-                    class="tag-edit"
+                    class="tag-pill__edit"
                     onSubmit={(event) => {
                       event.preventDefault();
                       void saveRename(tag()._id);
                     }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") setEditing(null);
+                    }}
                   >
+                    <span class="tag-pill__hash">#</span>
                     <input
                       value={name()}
+                      maxlength="40"
+                      autofocus
                       onInput={(event) => setName(event.currentTarget.value)}
                       aria-label={`Rename ${tag().name}`}
                     />
@@ -202,20 +268,20 @@ export default function Tags() {
                 <button
                   type="button"
                   ref={inlineTag.addButtonRef}
-                  class="tag-add-card"
+                  class="tag-add-pill"
                   aria-label="Create a new Tag"
                   onClick={inlineTag.openCreate}
                 >
-                  <Icon name="plus" size={18} />
+                  <Icon name="plus" size={14} /> New tag
                 </button>
               }
             >
               <form
-                class="tag-card tag-inline-create"
+                class="tag-pill tag-inline-create"
                 onSubmit={inlineTag.submit}
                 onKeyDown={inlineTag.onKeyDown}
               >
-                <Icon name="tag" size={15} />
+                <span class="tag-pill__hash">#</span>
                 <input
                   ref={inlineTag.inputRef}
                   value={inlineTag.name()}
@@ -231,7 +297,31 @@ export default function Tags() {
         </div>
         <div class="tag-results item-table-shell">
           <div class="tag-result-heading">
-            <h3>#{selectedTag()?.name ?? "Select a Tag"}</h3>
+            <div class="tag-result-title">
+              <h3>#{selectedTag()?.name ?? "Select a Tag"}</h3>
+              <Show when={selectedTag()}>
+                {(tag) => (
+                  <Show when={isOwner()}>
+                    <span class="tag-heading-menu-wrap">
+                      <button
+                        type="button"
+                        class="tag-heading-overflow"
+                        aria-label={`Tag actions for ${tag().name}`}
+                        aria-expanded={
+                          menuFor() === tag()._id ? "true" : "false"
+                        }
+                        onClick={(event) => toggleMenu(tag()._id, event)}
+                      >
+                        <Icon name="more" size={16} />
+                      </button>
+                      <Show when={menuFor() === tag()._id}>
+                        {tagMenu(tag())}
+                      </Show>
+                    </span>
+                  </Show>
+                )}
+              </Show>
+            </div>
             <small>{taggedItems().length} active Items</small>
           </div>
           <Show

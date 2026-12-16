@@ -19,6 +19,12 @@
   letter-spacing: -0.04em;
 }
 
+.organization-subtitle {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .tag-layout {
   min-height: 0;
   display: grid;
@@ -27,17 +33,21 @@
 }
 
 .tag-list {
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  grid-auto-rows: min-content;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 8px;
+  min-height: 0;
   max-height: 230px;
-  padding: 2px 2px 6px;
+  padding: 2px 2px 8px;
+  overflow-y: auto;
 }
 .tag-results {
   padding: 14px 4px 0;
   border-top: 1px solid var(--color-border);
 }
 
-.tag-list,
 .tag-results {
   min-height: 0;
   display: grid;
@@ -46,111 +56,201 @@
   overflow-y: auto;
 }
 
-.tag-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
+.tag-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 9px;
+  border-radius: var(--radius-full);
   background: rgb(255 255 255 / 90%);
-  box-shadow: var(--shadow-sm);
   transition: var(--duration-base) ease;
 }
 
-.tag-card:hover {
+.tag-pill:hover {
   border-color: color-mix(in srgb, var(--color-purple) 28%, white);
   translate: 0 -1px;
 }
 
-.tag-card.selected {
-  border-color: color-mix(in srgb, var(--color-purple) 40%, white);
-  background: var(--color-brand-softer);
+.tag-pill.selected {
+  border-color: var(--color-purple);
+  background: var(--color-purple);
 }
 
-.tag-card > button:first-child {
+.tag-pill__main {
   min-width: 0;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  padding: 7px 6px 7px 12px;
   border: 0;
   color: var(--color-text);
   background: transparent;
   cursor: pointer;
+  font: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-strong);
   text-align: left;
 }
 
-.tag-card > button:first-child span {
+.tag-pill__hash {
+  color: var(--color-purple);
+  font-weight: var(--font-weight-bold);
+}
+
+.tag-pill__name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tag-card small {
-  align-self: center;
-  color: var(--color-text-muted);
-  font-size: 0.63rem;
-}
-
-.tag-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 5px;
-}
-
-.tag-actions button {
-  border: 0;
-  border-radius: var(--radius-sm);
-  padding: 5px 8px;
-  color: hsl(225 15% 38%);
-  background: hsl(225 35% 95%);
-  cursor: pointer;
+.tag-pill__count {
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  color: hsl(225 12% 42%);
+  background: hsl(225 18% 92%);
   font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 
-.tag-edit {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 6px;
+.tag-pill.selected .tag-pill__main,
+.tag-pill.selected .tag-pill__hash {
+  color: white;
 }
 
-.tag-edit input {
-  min-width: 0;
-  flex: 1;
+.tag-pill.selected .tag-pill__count {
+  color: white;
+  background: rgb(255 255 255 / 22%);
+}
+
+.tag-pill__overflow {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 5px;
+  border: 0;
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.tag-pill__overflow:hover {
+  background: var(--color-surface-muted);
+}
+
+.tag-pill.selected .tag-pill__overflow {
+  color: white;
+}
+
+.tag-pill.selected .tag-pill__overflow:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.tag-pill-menu {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: grid;
+  gap: 2px;
+  min-width: 150px;
+  padding: 6px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 7px 9px;
-  font: inherit;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-solid);
+  box-shadow: var(--shadow-sm);
 }
 
-.tag-edit button {
+.tag-pill-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
   border: 0;
   border-radius: var(--radius-sm);
-  padding-inline: 9px;
+  color: var(--color-text);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+}
+
+.tag-pill-menu button:hover:not(:disabled) {
+  background: var(--color-brand-softer);
+}
+
+.tag-pill-menu button.danger {
+  color: var(--color-danger-strong);
+}
+
+.tag-pill-menu button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tag-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dropdown);
+  border: 0;
+  background: transparent;
+}
+
+.tag-pill__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px 5px 12px;
+}
+
+.tag-pill__edit input {
+  width: 120px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+}
+
+.tag-pill__edit > button {
+  border: 0;
+  border-radius: var(--radius-full);
+  padding: 4px 10px;
   color: white;
   background: var(--color-purple);
   cursor: pointer;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
-.tag-add-card {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  padding: 9px;
+.tag-add-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
   border: 1px dashed
     color-mix(in srgb, var(--color-purple) 40%, var(--color-border));
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-surface-muted) 55%, transparent);
   color: color-mix(in srgb, var(--color-purple) 75%, white);
   cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   transition:
     background var(--duration-base) ease,
     border-color var(--duration-base) ease,
     color var(--duration-base) ease;
 }
 
-.tag-add-card:hover {
+.tag-add-pill:hover {
   border-color: color-mix(
     in srgb,
     var(--color-purple) 55%,
@@ -160,17 +260,17 @@
   color: var(--color-purple);
 }
 
-.tag-add-card:focus-visible {
+.tag-add-pill:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-purple) 35%, transparent);
   outline-offset: 2px;
 }
 
 .tag-inline-create {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   margin: 0;
-  color: var(--color-purple);
+  padding: 5px 12px;
   font: inherit;
 }
 
@@ -179,8 +279,8 @@
 }
 
 .tag-inline-create input {
+  width: 120px;
   min-width: 0;
-  flex: 1;
   border: 0;
   padding: 0;
   outline: none;
@@ -189,6 +289,34 @@
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-strong);
+}
+
+.tag-result-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-heading-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.tag-heading-overflow {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.tag-heading-overflow:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-purple);
 }
 
 .tag-result-heading {
