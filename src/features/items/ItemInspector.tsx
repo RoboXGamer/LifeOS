@@ -21,6 +21,7 @@ import {
   type ItemView,
 } from "./context";
 import { useItemPanelRoute } from "./routing";
+import { trapTabKey } from "./focus";
 import { itemIcon, itemStatusLabel, itemTypes, priorityLabel } from "./types";
 import { useWorkspaces } from "../workspaces/context";
 import { api } from "../../../convex/_generated/api";
@@ -93,6 +94,9 @@ export function ItemInspector(props: { docked: boolean }) {
           role={props.docked ? "complementary" : "dialog"}
           aria-modal={props.docked ? undefined : "true"}
           aria-label={mode() === "create" ? "Create Item" : "Item details"}
+          onKeyDown={(event) => {
+            if (!props.docked) trapTabKey(event);
+          }}
         >
           <Show
             when={mode() === "create"}

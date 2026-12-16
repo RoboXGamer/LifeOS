@@ -4,10 +4,10 @@ import { Icon } from "../../Icon";
 import { useItems } from "./context";
 import { useItemPanelRoute } from "./routing";
 import { itemIcon } from "./types";
-import { trapTabKey } from "./focus";
+import { Modal } from "../../components/ui";
 import "../../pages/Organization.css";
 
-export function SearchPanel(props: { onClose: () => void }) {
+export function SearchPanel(props: { open: boolean; onClose: () => void }) {
   const items = useItems();
   const panel = useItemPanelRoute();
   const navigate = useNavigate();
@@ -37,13 +37,14 @@ export function SearchPanel(props: { onClose: () => void }) {
   };
 
   return (
-    <section
-      class="search-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Search Items"
-      onKeyDown={trapTabKey}
-      onClick={(event) => event.stopPropagation()}
+    <Modal
+      open={props.open}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+      title="Search Items"
+      hideTitle
+      class="search-panel ui-dialog-content--search"
     >
       <div class="search-input-row">
         <Icon name="search" size={19} />
@@ -111,6 +112,6 @@ export function SearchPanel(props: { onClose: () => void }) {
           </button>
         </footer>
       </Show>
-    </section>
+    </Modal>
   );
 }

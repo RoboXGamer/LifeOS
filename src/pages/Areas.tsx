@@ -8,18 +8,11 @@ import {
   createSignal,
   untrack,
 } from "solid-js";
-import { Portal } from "@solidjs/web";
 import { nanoid } from "nanoid";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { Icon, type IconName } from "../Icon";
-import {
-  Button,
-  EmptyState,
-  Field,
-  IconButton,
-  Notice,
-} from "../components/ui";
+import { Button, EmptyState, Field, Modal, Notice } from "../components/ui";
 import { createMutation, createQuery, toError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
 import { useItems, type ItemInput } from "../features/items/context";
@@ -342,105 +335,94 @@ export function AreaEditor(props: {
   if (!mount) return null;
 
   return (
-    <Portal mount={mount}>
-      <div
-        class="dialog-backdrop"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) props.onClose();
-        }}
-      >
-        <section class="area-dialog" role="dialog" aria-modal="true">
-          <header>
-            <div>
-              <span>
-                <Icon name={props.area ? "edit" : "plus"} size={18} />
-              </span>
-              <div>
-                <h3>{props.area ? "Edit Area" : "Create an Area"}</h3>
-                <p>Give this part of life a clear identity.</p>
-              </div>
-            </div>
-            <IconButton label="Close" onClick={props.onClose}>
-              <Icon name="close" size={18} />
-            </IconButton>
-          </header>
-          <form onSubmit={submit}>
-            <Field label="Name">
+    <Modal
+      open={true}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+      title={props.area ? "Edit Area" : "Create an Area"}
+      description="Give this part of life a clear identity."
+      icon={props.area ? "edit" : "plus"}
+      showCloseButton
+      docked
+      mount={mount}
+      class="area-dialog"
+    >
+      <form class="ui-dialog__form" onSubmit={submit}>
+        <Field label="Name">
+          <input
+            class="ui-input"
+            name="name"
+            value={props.area?.name ?? ""}
+            maxlength="80"
+            autofocus
+            required
+          />
+        </Field>
+        <Field label="Description">
+          <textarea
+            class="ui-input ui-textarea"
+            name="description"
+            rows="3"
+            maxlength="5000"
+            placeholder="What belongs here?"
+          >
+            {props.area?.description ?? ""}
+          </textarea>
+        </Field>
+        <fieldset class="area-choice-field">
+          <legend>Icon</legend>
+          <input type="hidden" name="icon" value={icon()} />
+          <div class="area-icon-grid">
+            <For each={areaIcons}>
+              {(choice) => (
+                <button
+                  type="button"
+                  class={{ active: icon() === choice }}
+                  aria-label={`Use ${choice} icon`}
+                  onClick={() => setIcon(choice)}
+                >
+                  <Icon name={choice} size={18} />
+                </button>
+              )}
+            </For>
+          </div>
+        </fieldset>
+        <fieldset class="area-choice-field">
+          <legend>Color</legend>
+          <input type="hidden" name="color" value={color()} />
+          <div class="area-color-grid">
+            <For each={areaColors}>
+              {(choice) => (
+                <button
+                  type="button"
+                  class={{ active: color() === choice }}
+                  aria-label={`Use color ${choice}`}
+                  style={{ "--_choice": choice }}
+                  onClick={() => setColor(choice)}
+                />
+              )}
+            </For>
+            <label class="custom-area-color">
+              <span>Custom</span>
               <input
-                class="ui-input"
-                name="name"
-                value={props.area?.name ?? ""}
-                maxlength="80"
-                autofocus
-                required
+                type="color"
+                value={color()}
+                onInput={(event) => setColor(event.currentTarget.value)}
               />
-            </Field>
-            <Field label="Description">
-              <textarea
-                class="ui-input ui-textarea"
-                name="description"
-                rows="3"
-                maxlength="5000"
-                placeholder="What belongs here?"
-              >
-                {props.area?.description ?? ""}
-              </textarea>
-            </Field>
-            <fieldset class="area-choice-field">
-              <legend>Icon</legend>
-              <input type="hidden" name="icon" value={icon()} />
-              <div class="area-icon-grid">
-                <For each={areaIcons}>
-                  {(choice) => (
-                    <button
-                      type="button"
-                      class={{ active: icon() === choice }}
-                      aria-label={`Use ${choice} icon`}
-                      onClick={() => setIcon(choice)}
-                    >
-                      <Icon name={choice} size={18} />
-                    </button>
-                  )}
-                </For>
-              </div>
-            </fieldset>
-            <fieldset class="area-choice-field">
-              <legend>Color</legend>
-              <input type="hidden" name="color" value={color()} />
-              <div class="area-color-grid">
-                <For each={areaColors}>
-                  {(choice) => (
-                    <button
-                      type="button"
-                      class={{ active: color() === choice }}
-                      aria-label={`Use color ${choice}`}
-                      style={{ "--_choice": choice }}
-                      onClick={() => setColor(choice)}
-                    />
-                  )}
-                </For>
-                <label class="custom-area-color">
-                  <span>Custom</span>
-                  <input
-                    type="color"
-                    value={color()}
-                    onInput={(event) => setColor(event.currentTarget.value)}
-                  />
-                </label>
-              </div>
-            </fieldset>
-            <footer>
-              <Button variant="secondary" type="button" onClick={props.onClose}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                {props.area ? "Save changes" : "Create Area"}
-              </Button>
-            </footer>
-          </form>
-        </section>
-      </div>
-    </Portal>
+            </label>
+          </div>
+        </fieldset>
+        <footer>
+          <Button variant="secondary" type="button" onClick={props.onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit">
+            {props.area ? "Save changes" : "Create Area"}
+          </Button>
+        </footer>
+      </form>
+    </Modal>
   );
 }
 

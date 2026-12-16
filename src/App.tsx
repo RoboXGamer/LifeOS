@@ -66,16 +66,10 @@ function AppShell(props: ParentProps) {
   };
   const closeSearch = () => {
     setSearchOpen(false);
-    queueMicrotask(() =>
-      document.querySelector<HTMLButtonElement>(".global-search-nav")?.focus(),
-    );
   };
   const openSearch = () => {
     if (window.matchMedia("(max-width: 680px)").matches) closeInbox(false);
     setSearchOpen(true);
-    queueMicrotask(() =>
-      document.querySelector<HTMLInputElement>("#global-search-input")?.focus(),
-    );
   };
   const toggleInboxPanel = () => {
     const open = !inboxOpen();
@@ -181,9 +175,7 @@ function AppShell(props: ParentProps) {
         <ItemInspector docked={desktopShell()} />
         <div id="area-inspector-host" class="area-inspector-host" />
         <Show when={searchOpen()}>
-          <div class="search-host open" onClick={closeSearch}>
-            <SearchPanel onClose={closeSearch} />
-          </div>
+          <SearchPanel open={searchOpen()} onClose={closeSearch} />
         </Show>
       </div>
     </>

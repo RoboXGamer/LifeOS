@@ -1,14 +1,9 @@
-import {
-  createSignal,
-  createUniqueId,
-  onSettled,
-  Show,
-  type ParentProps,
-} from "solid-js";
+import { createSignal, onSettled, Show, type ParentProps } from "solid-js";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import { toError } from "../../convex";
 import { Icon, type IconName } from "../../Icon";
+import { Modal } from "../../components/ui";
 
 export type Team = NonNullable<
   FunctionReturnType<typeof api.collaboration.overview>
@@ -85,40 +80,19 @@ export function WorkspaceDialog(
     pending?: boolean;
   }>,
 ) {
-  const title = createUniqueId();
-  let dialog!: HTMLDialogElement;
-  onSettled(() => {
-    const trigger = document.activeElement;
-    dialog.showModal();
-    return () => {
-      if (dialog.open) dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus();
-    };
-  });
   return (
-    <dialog
-      ref={dialog}
-      class="workspace-dialog"
-      aria-labelledby={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!props.pending) props.onClose();
+    <Modal
+      open={true}
+      onOpenChange={(open) => {
+        if (!open && !props.pending) props.onClose();
       }}
+      title={props.title}
+      showCloseButton
+      closeDisabled={props.pending}
+      class="workspace-dialog ui-dialog-content--wide"
     >
-      <header>
-        <h3 id={title}>{props.title}</h3>
-        <button
-          type="button"
-          aria-label="Close"
-          disabled={props.pending}
-          onClick={props.onClose}
-        >
-          <Icon name="close" size={19} />
-        </button>
-      </header>
       {props.children}
-    </dialog>
+    </Modal>
   );
 }
 
