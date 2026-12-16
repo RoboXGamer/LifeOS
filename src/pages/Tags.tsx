@@ -1,9 +1,10 @@
-import { createSignal, For, Show } from "solid-js";
+import { createOptimisticStore, createSignal, For, Show } from "solid-js";
+import { nanoid } from "nanoid";
 import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { createMutation, createQuery, toError } from "../convex";
 import { Icon } from "../Icon";
-import { Notice } from "../components/ui";
+import { Notice, createInlineCreate } from "../components/ui";
 import { ItemTableHeader, ItemTableRow } from "../features/items/ItemTable";
 import { useItems } from "../features/items/context";
 import { useItemPanelRoute } from "../features/items/routing";
@@ -23,14 +24,19 @@ export default function Tags() {
     },
     { initialValue: [] },
   );
+  const [tags, setTags] = createOptimisticStore<
+    Array<Doc<"tags"> & { itemCount: number; countIsLimited: boolean }>
+  >(() => source() ?? [], [], { key: "_id" });
   const renameMutation = createMutation(api.tags.rename);
   const removeMutation = createMutation(api.tags.remove);
+  const createTagMutation = createMutation(api.tags.create);
   const [selected, setSelected] = createSignal<string | null>(null);
   const [editing, setEditing] = createSignal<string | null>(null);
   const [name, setName] = createSignal("");
   const [error, setError] = createSignal<string | null>(null);
+  const isOwner = () => workspaces.activeWorkspace()?.role === "owner";
   const selectedTag = () =>
-    (source() ?? []).find((tag) => tag._id === selected()) ?? source()?.[0];
+    tags.find((tag) => tag._id === selected()) ?? tags[0];
   const taggedItems = () => {
     const tag = selectedTag();
     if (!tag) return [];
@@ -59,6 +65,48 @@ export default function Tags() {
       setError(toError(reason).message);
     }
   };
+  const createTagOptimistic = async (rawName: string): Promise<boolean> => {
+    const workspaceId = workspaces.state.activeWorkspaceId;
+    if (!workspaceId) return false;
+    setError(null);
+    const displayName = rawName.trim().replace(/^#+/, "").replace(/\s+/g, " ");
+    const normalizedName = displayName.toLowerCase();
+    const tempId = `temp-${nanoid()}` as Id<"tags">;
+    const now = Date.now();
+    setTags((draft) => {
+      const temp: Doc<"tags"> & {
+        itemCount: number;
+        countIsLimited: boolean;
+      } = {
+        _id: tempId,
+        _creationTime: now,
+        workspaceId,
+        name: displayName,
+        normalizedName,
+        createdAt: now,
+        itemCount: 0,
+        countIsLimited: false,
+      };
+      const index = draft.findIndex(
+        (tag) => tag.normalizedName > normalizedName,
+      );
+      if (index === -1) draft.push(temp);
+      else draft.splice(index, 0, temp);
+    });
+    setSelected(tempId);
+    try {
+      const created = await createTagMutation({
+        workspaceId,
+        name: displayName,
+      });
+      setSelected(created._id);
+      return true;
+    } catch (reason) {
+      setError(toError(reason).message);
+      return false;
+    }
+  };
+  const inlineTag = createInlineCreate(createTagOptimistic);
 
   return (
     <section class="organization-page">
@@ -70,7 +118,7 @@ export default function Tags() {
       </Show>
       <div class="tag-layout">
         <div class="tag-list">
-          <For each={source() ?? []} keyed={(tag) => tag._id}>
+          <For each={tags} keyed={(tag) => tag._id}>
             {(tag) => (
               <article
                 class={[
@@ -132,6 +180,39 @@ export default function Tags() {
               </article>
             )}
           </For>
+          <Show when={isOwner()}>
+            <Show
+              when={inlineTag.open()}
+              fallback={
+                <button
+                  type="button"
+                  ref={inlineTag.addButtonRef}
+                  class="tag-add-card"
+                  aria-label="Create a new Tag"
+                  onClick={inlineTag.openCreate}
+                >
+                  <Icon name="plus" size={18} />
+                </button>
+              }
+            >
+              <form
+                class="tag-card tag-inline-create"
+                onSubmit={inlineTag.submit}
+                onKeyDown={inlineTag.onKeyDown}
+              >
+                <Icon name="tag" size={15} />
+                <input
+                  ref={inlineTag.inputRef}
+                  value={inlineTag.name()}
+                  maxlength="40"
+                  aria-label="New Tag name"
+                  onInput={(event) =>
+                    inlineTag.setName(event.currentTarget.value)
+                  }
+                />
+              </form>
+            </Show>
+          </Show>
         </div>
         <div class="tag-results item-table-shell">
           <div class="tag-result-heading">

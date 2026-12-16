@@ -4,3 +4,4 @@ export { Notice } from "./Notice";
 export { EmptyState } from "./EmptyState";
 export { Field } from "./Field";
 export { Modal } from "./Dialog";
+export { createInlineCreate } from "./useInlineCreate";

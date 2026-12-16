@@ -133,6 +133,64 @@
   cursor: pointer;
 }
 
+.tag-add-card {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 9px;
+  border: 1px dashed
+    color-mix(in srgb, var(--color-purple) 40%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface-muted) 55%, transparent);
+  color: color-mix(in srgb, var(--color-purple) 75%, white);
+  cursor: pointer;
+  transition:
+    background var(--duration-base) ease,
+    border-color var(--duration-base) ease,
+    color var(--duration-base) ease;
+}
+
+.tag-add-card:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--color-purple) 55%,
+    var(--color-border)
+  );
+  background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+  color: var(--color-purple);
+}
+
+.tag-add-card:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-purple) 35%, transparent);
+  outline-offset: 2px;
+}
+
+.tag-inline-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-purple);
+  font: inherit;
+}
+
+.tag-inline-create:focus-within {
+  border-color: color-mix(in srgb, var(--color-purple) 58%, white);
+}
+
+.tag-inline-create input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-strong);
+}
+
 .tag-result-heading {
   display: flex;
   align-items: center;

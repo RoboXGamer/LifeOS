@@ -12,7 +12,13 @@ import { nanoid } from "nanoid";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { Icon, type IconName } from "../Icon";
-import { Button, Field, Modal, Notice } from "../components/ui";
+import {
+  Button,
+  Field,
+  Modal,
+  Notice,
+  createInlineCreate,
+} from "../components/ui";
 import { createMutation, createQuery, toError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
 import { useItems, type ItemInput } from "../features/items/context";
@@ -54,8 +60,6 @@ export default function Areas() {
   const items = useItems();
   const panel = useItemPanelRoute();
   const [view, setView] = createSignal<"grid" | "list">("grid");
-  const [inlineOpen, setInlineOpen] = createSignal(false);
-  const [inlineName, setInlineName] = createSignal("");
   const [error, setError] = createSignal<string | null>(null);
 
   const activeWorkspaceId = () => workspaces.state.activeWorkspaceId;
@@ -116,33 +120,9 @@ export default function Areas() {
     }
   });
 
-  let inlineInput!: HTMLInputElement;
-  let addCardButton!: HTMLButtonElement;
-
-  const cancelInlineCreate = () => {
-    setInlineName("");
-    setInlineOpen(false);
-    queueMicrotask(() => addCardButton?.focus());
-  };
-
-  const submitInlineCreate = async (event: SubmitEvent) => {
-    event.preventDefault();
-    const name = inlineName().trim();
-    if (!name) return;
-    setInlineOpen(false);
-    const saved = await createArea({
-      name,
-      icon: "folder",
-      color: areaColors[0],
-    });
-    if (saved) {
-      setInlineName("");
-    } else {
-      setInlineName(name);
-      setInlineOpen(true);
-      queueMicrotask(() => inlineInput?.focus());
-    }
-  };
+  const inlineCreate = createInlineCreate(async (name) =>
+    createArea({ name, icon: "folder", color: areaColors[0] }),
+  );
 
   const moveInboxItem = (itemId: string, areaId: Id<"areas">) => {
     const item = items.itemById(itemId);
@@ -268,14 +248,14 @@ export default function Areas() {
               )}
             </For>
             <Show
-              when={inlineOpen()}
+              when={inlineCreate.open()}
               fallback={
                 <button
                   type="button"
-                  ref={addCardButton}
+                  ref={inlineCreate.addButtonRef}
                   class="area-add-card"
                   aria-label="Create a new Area"
-                  onClick={() => setInlineOpen(true)}
+                  onClick={inlineCreate.openCreate}
                 >
                   <Icon name="plus" size={28} />
                 </button>
@@ -284,13 +264,8 @@ export default function Areas() {
               <form
                 class="area-item area-inline-create"
                 style={{ "--_deco-color": areaColors[0] }}
-                onSubmit={submitInlineCreate}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    cancelInlineCreate();
-                  }
-                }}
+                onSubmit={inlineCreate.submit}
+                onKeyDown={inlineCreate.onKeyDown}
               >
                 <div class="deco">
                   <div class="deco-blobs">
@@ -302,15 +277,12 @@ export default function Areas() {
                 <div class="area-title">
                   <Icon name="folder" />
                   <input
-                    ref={(element) => {
-                      inlineInput = element;
-                      queueMicrotask(() => element.focus());
-                    }}
-                    value={inlineName()}
+                    ref={inlineCreate.inputRef}
+                    value={inlineCreate.name()}
                     maxlength="80"
                     aria-label="New Area name"
                     onInput={(event) =>
-                      setInlineName(event.currentTarget.value)
+                      inlineCreate.setName(event.currentTarget.value)
                     }
                   />
                 </div>

@@ -54,6 +54,39 @@ export const listWithCounts = query({
   },
 });
 
+export const create = mutation({
+  args: { workspaceId: v.id("workspaces"), name: v.string() },
+  returns: tagDoc,
+  handler: async (ctx, args) => {
+    await requireWorkspaceOwner(ctx, args.workspaceId);
+    const clean = cleanTagName(args.name);
+    const collision = await ctx.db
+      .query("tags")
+      .withIndex("by_workspaceId_and_normalizedName", (q) =>
+        q
+          .eq("workspaceId", args.workspaceId)
+          .eq("normalizedName", clean.normalizedName),
+      )
+      .unique();
+    if (collision) {
+      throw new Error("That Tag already exists in this Workspace.");
+    }
+    const existing = await ctx.db
+      .query("tags")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", args.workspaceId))
+      .take(201);
+    if (existing.length >= 200) {
+      throw new Error("A Workspace can have at most 200 Tags.");
+    }
+    const tagId = await ctx.db.insert("tags", {
+      workspaceId: args.workspaceId,
+      ...clean,
+      createdAt: Date.now(),
+    });
+    return (await ctx.db.get("tags", tagId))!;
+  },
+});
+
 export const rename = mutation({
   args: { tagId: v.id("tags"), name: v.string() },
   returns: v.null(),
