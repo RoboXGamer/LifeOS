@@ -100,7 +100,8 @@ _(entries yahan aayengi)_
 
 ### 2026-12-16 — Auth bootstrap screen: bottom extra line hatana
 
-- **Status:** open
+- **Status:** done
+- **Done (2026-12-16):** Loading fallback se sirf `<p>Creating a private space for what matters.</p>` hatayi — ab icon + "Preparing your Life OS" hi dikhta hai. Error state ka `<p>{message()}</p>` + Try again unchanged hai (alag element hai), `.auth-bootstrap p` CSS error state ke liye waisi hi rakhi.
 - **Gist (user wording):** "yeh wali screen par we dont need the bottom most extra line — sirf icon and 1 liner subtitle is fine I guess to grab users attention and convey the point to it what we doing"
 - **Context / kyun:** Screenshot `00-auth-bootstrap-loading.png` mein 3-line stack hai — `L` icon, title `Preparing your Life OS`, aur sabse neeche subtitle `Creating a private space for what matters.` User ke hisaab se teesri line redundant hai; icon + 1 liner hi attention grab karke convey karne ke liye kaafi hai ki kya ho raha hai.
 - **Affected area / files:**

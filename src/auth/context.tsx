@@ -162,7 +162,6 @@ export function AuthProvider(props: ParentProps) {
               fallback={
                 <>
                   <strong>Preparing your Life OS</strong>
-                  <p>Creating a private space for what matters.</p>
                 </>
               }
             >
