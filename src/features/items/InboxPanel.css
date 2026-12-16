@@ -316,24 +316,6 @@
   font-size: var(--font-size-sm);
 }
 
-.inbox-add-submit {
-  width: 35px;
-  height: 35px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: var(--radius-md);
-  color: white;
-  background: var(--color-purple);
-  cursor: pointer;
-}
-
-.inbox-add-submit:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 .inbox-account-prompt {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

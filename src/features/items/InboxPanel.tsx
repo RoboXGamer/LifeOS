@@ -203,10 +203,7 @@ export function InboxPanel(props: {
           <form
             class={`inbox-item inbox-add${title().trim() ? " inbox-add--filled" : ""}`}
             onSubmit={capture}
-            onClick={(event) => {
-              if (!(event.target as HTMLElement).closest("button"))
-                captureInput?.focus();
-            }}
+            onClick={() => captureInput?.focus()}
           >
             <span>
               {title().trim() ? (
@@ -225,14 +222,6 @@ export function InboxPanel(props: {
               aria-label="Capture without organizing"
               onInput={(event) => setTitle(event.currentTarget.value)}
             />
-            <button
-              type="submit"
-              class="inbox-add-submit"
-              aria-label="Add to Inbox"
-              disabled={!destination()}
-            >
-              <Icon name="plus" size={18} />
-            </button>
           </form>
         </div>
 
