@@ -23,6 +23,13 @@ export function createInlineCreate(
     queueMicrotask(() => addButton?.focus());
   };
 
+  // Blur dismisses an empty draft without taking focus from the next control.
+  const onBlur = () => {
+    if (!open() || name().trim()) return;
+    setName("");
+    setOpen(false);
+  };
+
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const trimmed = name().trim();
@@ -62,6 +69,7 @@ export function createInlineCreate(
     cancel,
     submit,
     onKeyDown,
+    onBlur,
     inputRef,
     addButtonRef,
   };

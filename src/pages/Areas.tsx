@@ -305,6 +305,7 @@ export default function Areas() {
                     value={inlineCreate.name()}
                     maxlength="80"
                     aria-label="New Area name"
+                    onBlur={inlineCreate.onBlur}
                     onInput={(event) =>
                       inlineCreate.setName(event.currentTarget.value)
                     }
