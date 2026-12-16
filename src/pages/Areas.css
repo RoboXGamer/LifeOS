@@ -250,8 +250,38 @@
   background: hsl(228 50% 96%);
 }
 
-.areas-empty-fill {
-  flex: 1;
+.area-add-card {
+  min-height: var(--card-height);
+  display: grid;
+  place-items: center;
+  border: 1px dashed
+    color-mix(in srgb, var(--color-purple) 40%, var(--color-border));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-surface-muted) 55%, transparent);
+  color: color-mix(in srgb, var(--color-purple) 75%, white);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    translate var(--duration-slow) ease,
+    background var(--duration-base) ease,
+    border-color var(--duration-base) ease,
+    color var(--duration-base) ease;
+}
+
+.area-add-card:hover {
+  translate: 0 -4px;
+  border-color: color-mix(
+    in srgb,
+    var(--color-purple) 55%,
+    var(--color-border)
+  );
+  background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+  color: var(--color-purple);
+}
+
+.area-add-card:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-purple) 35%, transparent);
+  outline-offset: 3px;
 }
 
 .area-dialog {
@@ -370,10 +400,6 @@
 
   .areas-header-actions {
     width: 100%;
-  }
-
-  .areas-header-actions > .primary-action {
-    flex: 1;
   }
 
   .areas-grid {

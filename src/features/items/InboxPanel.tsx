@@ -2,7 +2,7 @@ import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
-import { EmptyState, IconButton, Notice } from "../../components/ui";
+import { IconButton, Notice } from "../../components/ui";
 import { createConnectionState, createQuery } from "../../convex";
 import { useWorkspaces } from "../workspaces/context";
 import { useItems, type ItemView } from "./context";
@@ -22,6 +22,7 @@ export function InboxPanel(props: {
   const panel = useItemPanelRoute();
   const connection = createConnectionState();
   const [title, setTitle] = createSignal("");
+  const [capturing, setCapturing] = createSignal(false);
   const [opening, setOpening] = createSignal(false);
   const [openError, setOpenError] = createSignal("");
   const [dragging, setDragging] = createSignal(false);
@@ -107,6 +108,13 @@ export function InboxPanel(props: {
     }
   };
   let captureInput!: HTMLInputElement;
+  let addButton!: HTMLButtonElement;
+
+  const cancelCapture = () => {
+    setTitle("");
+    setCapturing(false);
+    queueMicrotask(() => addButton?.focus());
+  };
 
   onSettled(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -114,8 +122,10 @@ export function InboxPanel(props: {
         event.key === "Escape" &&
         props.open &&
         !document.querySelector("dialog[open]")
-      )
-        props.onClose();
+      ) {
+        if (capturing()) cancelCapture();
+        else props.onClose();
+      }
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -167,7 +177,7 @@ export function InboxPanel(props: {
           </IconButton>
         </header>
 
-        <form class="inbox-capture" onSubmit={capture}>
+        <div class="inbox-capture-row">
           <Show when={active()?.shared && destination()}>
             {(workspace) => (
               <Show
@@ -196,28 +206,55 @@ export function InboxPanel(props: {
               </Show>
             )}
           </Show>
-          <label for="quick-capture">Capture without organizing</label>
-          <div>
-            <input
-              id="quick-capture"
-              ref={captureInput}
-              value={title()}
-              maxlength="200"
-              placeholder="What is on your mind?"
-              onInput={(event) => setTitle(event.currentTarget.value)}
-            />
-            <button
-              type="submit"
-              aria-label="Add to Inbox"
-              disabled={!destination()}
+          <Show
+            when={capturing()}
+            fallback={
+              <button
+                type="button"
+                ref={addButton}
+                class="inbox-item inbox-add"
+                aria-label="Add to Inbox"
+                disabled={!destination()}
+                onClick={() => setCapturing(true)}
+              >
+                <span>
+                  <Icon name="plus" size={18} />
+                </span>
+              </button>
+            }
+          >
+            <form
+              class="inbox-item inbox-add inbox-add--editing"
+              onSubmit={capture}
             >
-              <Icon name="plus" size={18} />
-            </button>
-          </div>
-          <p>
-            Press <kbd>Ctrl</kbd> <span>+</span> <kbd>Space</kbd> anywhere
-          </p>
-        </form>
+              <span>
+                <Icon name="inbox" size={17} />
+              </span>
+              <input
+                ref={(element) => {
+                  captureInput = element;
+                  element.focus();
+                }}
+                value={title()}
+                maxlength="200"
+                placeholder="What is on your mind?"
+                aria-label="Capture without organizing"
+                onInput={(event) => setTitle(event.currentTarget.value)}
+                onBlur={() => {
+                  if (!title().trim()) setCapturing(false);
+                }}
+              />
+              <button
+                type="submit"
+                class="inbox-add-submit"
+                aria-label="Add to Inbox"
+                disabled={!destination()}
+              >
+                <Icon name="plus" size={18} />
+              </button>
+            </form>
+          </Show>
+        </div>
 
         <Show
           when={
@@ -249,17 +286,7 @@ export function InboxPanel(props: {
           <strong>{inboxItems().length}</strong>
         </div>
         <div class="inbox-list">
-          <For
-            each={inboxItems()}
-            fallback={
-              <EmptyState
-                icon="sparkle"
-                title="Your mind is clear"
-                text="Captured thoughts will wait here until you organize them."
-              />
-            }
-            keyed={(item) => item._id}
-          >
+          <For each={inboxItems()} keyed={(item) => item._id}>
             {(item) => (
               <button
                 type="button"

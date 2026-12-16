@@ -4,7 +4,7 @@ Open `/app` to start with an anonymous account and a default Workspace. Use a de
 
 ## Capture and organize
 
-1. Open **Inbox** from the sidebar or press `Ctrl/Cmd+Space`.
+1. Open **Inbox** from the sidebar.
 2. Type a title such as `Submit DBMS assignment` and press Enter. The Item appears in Inbox with just its title.
 3. Open the Item and choose **Edit**. Set the type to **Task** and the Area to **College**. Add a date, description, priority, or tag if helpful.
 4. Save. The Item leaves Inbox and appears under College. You can also create an Item directly from an Area.

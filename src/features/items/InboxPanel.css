@@ -126,64 +126,22 @@
   font-size: 1rem;
 }
 
-.inbox-capture {
+.inbox-capture-row {
   display: grid;
-  gap: 7px;
-  padding: 15px 16px 13px;
-  border-bottom: 1px solid var(--color-border);
+  gap: 6px;
+  padding: 10px 10px 2px;
 }
 
-.inbox-capture label {
-  color: hsl(225 15% 38%);
-  font-size: 0.65rem;
-  font-weight: var(--font-weight-bold);
-}
-
-.inbox-capture > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 39px;
-  gap: 7px;
-}
-
-.inbox-capture input {
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 9px 10px;
-  background: var(--color-surface-input);
-  font-size: 0.77rem;
-}
-
-.inbox-capture input:focus {
-  border-color: color-mix(in srgb, var(--color-purple) 58%, white);
-  outline: 3px solid color-mix(in srgb, var(--color-purple) 10%, transparent);
-}
-
-.inbox-capture > div button {
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-md);
-  color: white;
-  background: var(--color-purple);
-  cursor: pointer;
-}
-
-.inbox-capture p {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: hsl(225 11% 52%);
-  font-size: 0.59rem;
-}
-
-.inbox-capture .inbox-destination {
+.inbox-destination {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  padding-inline: 6px;
   color: hsl(225 15% 38%);
-  font-size: 0.72rem;
+  font-size: 0.64rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
@@ -196,17 +154,8 @@
   background: var(--color-surface-solid);
   color: var(--color-text);
   font: inherit;
-}
-
-.inbox-capture kbd {
-  border: 1px solid var(--color-border);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-sm);
-  padding: 0 4px;
-  color: hsl(225 14% 38%);
-  background: var(--color-surface-solid);
-  font: inherit;
-  font-weight: var(--font-weight-strong);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .inbox-notice {
@@ -298,6 +247,86 @@
 
 .inbox-item > svg {
   color: hsl(225 11% 56%);
+}
+
+.inbox-add {
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  border: 1px dashed
+    color-mix(in srgb, var(--color-purple) 38%, var(--color-border));
+  background: color-mix(in srgb, var(--color-surface-muted) 55%, transparent);
+  color: var(--color-purple);
+}
+
+.inbox-add:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.inbox-add:not(:disabled):hover {
+  border-color: color-mix(
+    in srgb,
+    var(--color-purple) 45%,
+    var(--color-border)
+  );
+  background: color-mix(in srgb, var(--color-surface-muted) 85%, transparent);
+}
+
+.inbox-add:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-purple) 22%, transparent);
+  outline-offset: 2px;
+}
+
+.inbox-add--editing {
+  cursor: text;
+  border-style: solid;
+  border-color: color-mix(
+    in srgb,
+    var(--color-purple) 45%,
+    var(--color-border)
+  );
+  background: var(--color-surface-hover);
+}
+
+.inbox-add--editing:focus-within {
+  border-color: color-mix(in srgb, var(--color-purple) 58%, white);
+  outline: 3px solid color-mix(in srgb, var(--color-purple) 10%, transparent);
+  outline-offset: 2px;
+}
+
+.inbox-add--editing:hover {
+  border-color: color-mix(in srgb, var(--color-purple) 58%, white);
+  background: var(--color-surface-hover);
+}
+
+.inbox-add input {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.inbox-add-submit {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: white;
+  background: var(--color-purple);
+  cursor: pointer;
+}
+
+.inbox-add-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .inbox-account-prompt {

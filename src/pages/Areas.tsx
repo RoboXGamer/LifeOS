@@ -12,7 +12,7 @@ import { nanoid } from "nanoid";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { Icon, type IconName } from "../Icon";
-import { Button, EmptyState, Field, Modal, Notice } from "../components/ui";
+import { Button, Field, Modal, Notice } from "../components/ui";
 import { createMutation, createQuery, toError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
 import { useItems, type ItemInput } from "../features/items/context";
@@ -191,10 +191,6 @@ export default function Areas() {
               <Icon name="list" size={16} />
             </button>
           </div>
-          <Button variant="primary" onClick={() => openEditor("new")}>
-            <Icon name="plus" size={18} />
-            New Area
-          </Button>
         </div>
       </header>
 
@@ -210,90 +206,82 @@ export default function Areas() {
         fallback={(reason) => <Notice tone="error">{String(reason)}</Notice>}
       >
         <Loading fallback={<AreasSkeleton />}>
-          <Show
-            when={areas.length > 0}
-            fallback={
-              <EmptyState
-                class="areas-empty-fill"
-                icon="grid"
-                title="Create your first Area"
-                text="Start with one part of life you want to protect from drift."
-              >
-                <Button variant="primary" onClick={() => openEditor("new")}>
-                  Create an Area
-                </Button>
-              </EmptyState>
-            }
-          >
-            <div class={["areas-grid", `view-${view()}`]}>
-              <For each={areas} keyed={(area) => area._id}>
-                {(area) => (
-                  <article
-                    class="area-item"
-                    style={{ "--_deco-color": area().color }}
-                    onDragOver={(event) => {
-                      if (
-                        event.dataTransfer?.types.includes(
-                          "application/x-lifeos-item",
-                        )
-                      ) {
-                        event.preventDefault();
-                        if (event.dataTransfer)
-                          event.dataTransfer.dropEffect = "move";
-                      }
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      const itemId = event.dataTransfer?.getData(
+          <div class={["areas-grid", `view-${view()}`]}>
+            <For each={areas} keyed={(area) => area._id}>
+              {(area) => (
+                <article
+                  class="area-item"
+                  style={{ "--_deco-color": area().color }}
+                  onDragOver={(event) => {
+                    if (
+                      event.dataTransfer?.types.includes(
                         "application/x-lifeos-item",
-                      );
-                      if (itemId) moveInboxItem(itemId, area()._id);
-                    }}
-                  >
-                    <a
-                      class="area-card-link"
-                      href={`/app/areas/${area()._id}`}
-                      aria-label={`Open ${area().name}`}
+                      )
+                    ) {
+                      event.preventDefault();
+                      if (event.dataTransfer)
+                        event.dataTransfer.dropEffect = "move";
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const itemId = event.dataTransfer?.getData(
+                      "application/x-lifeos-item",
+                    );
+                    if (itemId) moveInboxItem(itemId, area()._id);
+                  }}
+                >
+                  <a
+                    class="area-card-link"
+                    href={`/app/areas/${area()._id}`}
+                    aria-label={`Open ${area().name}`}
+                  />
+                  <div class="deco">
+                    <div class="deco-blobs">
+                      <span class="shape shape-a" />
+                      <span class="shape shape-b" />
+                    </div>
+                    <Icon
+                      name={area().icon as IconName}
+                      size={40}
+                      strokeWidth={1.3}
                     />
-                    <div class="deco">
-                      <div class="deco-blobs">
-                        <span class="shape shape-a" />
-                        <span class="shape shape-b" />
-                      </div>
-                      <Icon
-                        name={area().icon as IconName}
-                        size={40}
-                        strokeWidth={1.3}
-                      />
+                  </div>
+                  <div class="area-title">
+                    <Icon name={area().icon as IconName} />
+                    <h3>{area().name}</h3>
+                    <div class="area-actions">
+                      <button
+                        type="button"
+                        aria-label={`Edit ${area().name}`}
+                        onClick={() => openEditor({ ...area() })}
+                      >
+                        <Icon name="edit" size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Archive ${area().name}`}
+                        disabled={
+                          workspaces.activeWorkspace()?.role !== "owner"
+                        }
+                        onClick={() => archiveArea(area()._id)}
+                      >
+                        <Icon name="archive" size={16} />
+                      </button>
                     </div>
-                    <div class="area-title">
-                      <Icon name={area().icon as IconName} />
-                      <h3>{area().name}</h3>
-                      <div class="area-actions">
-                        <button
-                          type="button"
-                          aria-label={`Edit ${area().name}`}
-                          onClick={() => openEditor({ ...area() })}
-                        >
-                          <Icon name="edit" size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Archive ${area().name}`}
-                          disabled={
-                            workspaces.activeWorkspace()?.role !== "owner"
-                          }
-                          onClick={() => archiveArea(area()._id)}
-                        >
-                          <Icon name="archive" size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                )}
-              </For>
-            </div>
-          </Show>
+                  </div>
+                </article>
+              )}
+            </For>
+            <button
+              type="button"
+              class="area-add-card"
+              aria-label="Create a new Area"
+              onClick={() => openEditor("new")}
+            >
+              <Icon name="plus" size={28} />
+            </button>
+          </div>
         </Loading>
       </Errored>
 

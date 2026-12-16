@@ -95,21 +95,11 @@ function AppShell(props: ParentProps) {
       if (desktop) {
         localStorage.setItem("life-os-inbox-collapsed", String(!open));
       }
-      if (open) {
-        queueMicrotask(() =>
-          document.querySelector<HTMLInputElement>("#quick-capture")?.focus(),
-        );
-      }
     },
   );
 
   onSettled(() => {
     const openInbox = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.code === "Space") {
-        if (document.querySelector("dialog[open]")) return;
-        event.preventDefault();
-        if (!inboxOpen()) toggleInboxPanel();
-      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openSearch();
