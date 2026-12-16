@@ -144,14 +144,6 @@
   font-size: 0.82rem;
 }
 
-.organization-message {
-  border-radius: var(--radius-md);
-  padding: 9px 11px;
-  color: hsl(2 62% 38%);
-  background: hsl(2 80% 96%);
-  font-size: var(--font-size-xs);
-}
-
 .search-host {
   position: fixed;
   inset: 0;

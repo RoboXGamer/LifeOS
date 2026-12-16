@@ -4,6 +4,7 @@ import { api } from "../../convex/_generated/api";
 import { authClient } from "../auth/client";
 import { useAuthState } from "../auth/context";
 import { createQuery, toError } from "../convex";
+import { Notice } from "../components/ui";
 import "./Login.css";
 
 export default function Login() {
@@ -127,11 +128,7 @@ export default function Login() {
           </div>
 
           <Show when={error()}>
-            {(message) => (
-              <p class="login-error" role="alert">
-                {message()}
-              </p>
-            )}
+            {(message) => <Notice tone="error">{message()}</Notice>}
           </Show>
 
           <form onSubmit={submit}>

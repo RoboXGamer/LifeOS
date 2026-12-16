@@ -3,6 +3,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { createMutation, createQuery, toError } from "../convex";
 import { Icon } from "../Icon";
+import { Notice } from "../components/ui";
 import { ItemTableHeader, ItemTableRow } from "../features/items/ItemTable";
 import { useItems } from "../features/items/context";
 import { useItemPanelRoute } from "../features/items/routing";
@@ -65,7 +66,7 @@ export default function Tags() {
         <h2>Tags</h2>
       </header>
       <Show when={error()}>
-        {(message) => <p class="organization-message">{message()}</p>}
+        {(message) => <Notice tone="error">{message()}</Notice>}
       </Show>
       <div class="tag-layout">
         <div class="tag-list">

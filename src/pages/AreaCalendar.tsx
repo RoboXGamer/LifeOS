@@ -4,6 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { createQuery } from "../convex";
 import { Icon } from "../Icon";
+import { Button } from "../components/ui";
 import { ItemRow } from "../features/items/ItemRow";
 import {
   compactDateLabel,
@@ -123,9 +124,9 @@ export default function AreaCalendar() {
           <Icon name="chevronRight" size={14} />
           <span>Calendar</span>
         </div>
-        <button class="primary-action" onClick={() => createOn(selectedDate())}>
+        <Button variant="primary" onClick={() => createOn(selectedDate())}>
           <Icon name="plus" size={17} /> New Item
-        </button>
+        </Button>
       </header>
 
       <div class="calendar-toolbar">

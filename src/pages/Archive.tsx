@@ -3,6 +3,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { createMutation, createQuery, toError } from "../convex";
 import { Icon, type IconName } from "../Icon";
+import { Button, Modal, Notice } from "../components/ui";
 import { useItems } from "../features/items/context";
 import { useItemPanelRoute } from "../features/items/routing";
 import { itemIcon } from "../features/items/types";
@@ -123,7 +124,7 @@ export default function Archive() {
         <h2>Archive</h2>
       </header>
       <Show when={error()}>
-        {(message) => <p class="organization-message">{message()}</p>}
+        {(message) => <Notice tone="error">{message()}</Notice>}
       </Show>
       <div class="lifecycle-scroll">
         {archiveSection(
@@ -272,38 +273,39 @@ export default function Archive() {
       </div>
       <Show when={removal()}>
         {(selected) => (
-          <div class="confirm-layer" role="presentation">
-            <section
-              class="confirm-dialog"
-              role="alertdialog"
-              aria-modal="true"
-              aria-label={`Delete ${selected().name}`}
-            >
-              <h3>Permanently delete {selected().name}?</h3>
-              <p>
+          <Modal
+            alert
+            open={true}
+            onOpenChange={(open) => {
+              if (!open) setRemoval(null);
+            }}
+            title={`Permanently delete ${selected().name}?`}
+            description={
+              <>
                 This permanently removes {affectedText()}. This cannot be
                 undone. Type <code>{selected().name}</code> to continue.
-              </p>
-              <input
-                value={confirmation()}
-                aria-label="Type name to confirm"
-                onInput={(event) => setConfirmation(event.currentTarget.value)}
-              />
-              <div class="confirm-actions">
-                <button type="button" onClick={() => setRemoval(null)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  class="danger"
-                  disabled={deleting() || confirmation() !== selected().name}
-                  onClick={() => void confirmRemoval()}
-                >
-                  {deleting() ? "Deleting…" : "Delete permanently"}
-                </button>
-              </div>
-            </section>
-          </div>
+              </>
+            }
+          >
+            <input
+              class="ui-input"
+              value={confirmation()}
+              aria-label="Type name to confirm"
+              onInput={(event) => setConfirmation(event.currentTarget.value)}
+            />
+            <div class="ui-dialog__footer">
+              <Button variant="secondary" onClick={() => setRemoval(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                disabled={deleting() || confirmation() !== selected().name}
+                onClick={() => void confirmRemoval()}
+              >
+                {deleting() ? "Deleting…" : "Delete permanently"}
+              </Button>
+            </div>
+          </Modal>
         )}
       </Show>
     </section>

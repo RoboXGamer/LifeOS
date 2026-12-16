@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon } from "../../Icon";
+import { Badge } from "../../components/ui";
 import type { ItemView } from "./context";
 import {
   dueDateLabel,
@@ -120,24 +121,47 @@ export function ItemTableRow(props: {
           </span>
         </span>
       </div>
-      <span class="area-col-type area-type-badge">
+      <Badge tone="neutral" class="area-col-type">
         {props.item.type ?? "Item"}
-      </span>
+      </Badge>
       <span class="area-col-status">
         <Show when={status()} fallback={<span class="area-muted">—</span>}>
-          {(label) => <span class="area-status-badge">{label()}</span>}
+          {(label) => (
+            <Badge
+              tone={
+                label() === "Done"
+                  ? "success"
+                  : label() === "In Progress"
+                    ? "brand"
+                    : label() === "Spent" || label() === "Received"
+                      ? "success"
+                      : "neutral"
+              }
+            >
+              {label()}
+            </Badge>
+          )}
         </Show>
       </span>
-      <span
-        class={[
-          "area-col-priority area-priority-pill",
-          priorityLabel(props.item.priority)
-            ? `priority-${priorityLabel(props.item.priority)?.toLowerCase()}`
-            : "priority-none",
-        ]}
+      <Show
+        when={priorityLabel(props.item.priority)}
+        fallback={<span class="area-col-priority area-muted">—</span>}
       >
-        {priorityLabel(props.item.priority) ?? "—"}
-      </span>
+        {(label) => (
+          <Badge
+            class="area-col-priority"
+            tone={
+              label() === "High"
+                ? "danger"
+                : label() === "Medium"
+                  ? "warning"
+                  : "success"
+            }
+          >
+            {label()}
+          </Badge>
+        )}
+      </Show>
       <span class="area-col-due area-date-cell">
         {dueDateLabel(props.item.dueDate) ?? "—"}
       </span>

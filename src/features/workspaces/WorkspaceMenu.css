@@ -132,15 +132,6 @@
   font-weight: var(--font-weight-strong);
 }
 
-.workspace-error {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  color: #a82d46;
-  background: var(--color-danger-bg-soft);
-  font-size: 0.72rem;
-}
-
 .workspace-popover footer {
   display: flex;
   flex-wrap: wrap;

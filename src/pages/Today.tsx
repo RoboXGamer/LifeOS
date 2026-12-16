@@ -3,6 +3,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { createQuery } from "../convex";
 import { Icon } from "../Icon";
+import { Button, EmptyState } from "../components/ui";
 import { ItemTableHeader, ItemTableRow } from "../features/items/ItemTable";
 import { localDateKey } from "../features/items/dates";
 import { useItems, type ItemView } from "../features/items/context";
@@ -45,25 +46,22 @@ export default function Today() {
     <section class="retrieval-page">
       <header class="retrieval-header">
         <h2>Today</h2>
-        <button
-          type="button"
-          class="primary-action"
+        <Button
+          variant="primary"
           onClick={() => panel.createItem({ date: today })}
         >
           <Icon name="plus" size={17} />
           Add for today
-        </button>
+        </Button>
       </header>
       <Show
         when={rows.length > 0}
         fallback={
-          <div class="retrieval-empty">
-            <span>
-              <Icon name="checkSquare" size={25} />
-            </span>
-            <h3>Your day is clear</h3>
-            <p>Items dated today will gather here automatically.</p>
-          </div>
+          <EmptyState
+            icon="checkSquare"
+            title="Your day is clear"
+            text="Items dated today will gather here automatically."
+          />
         }
       >
         <div class="retrieval-scroll">

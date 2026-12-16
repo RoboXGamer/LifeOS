@@ -3,6 +3,7 @@ import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
 import Avatar from "../../Avatar";
 import { createQuery } from "../../convex";
+import { Notice } from "../../components/ui";
 import { useWorkspaces } from "./context";
 import "./WorkspaceMenu.css";
 
@@ -106,11 +107,7 @@ export function WorkspaceMenu() {
           </div>
 
           <Show when={model.error()}>
-            {(message) => (
-              <p class="workspace-error" role="alert">
-                {message()}
-              </p>
-            )}
+            {(message) => <Notice tone="error">{message()}</Notice>}
           </Show>
 
           <Show when={creating()}>

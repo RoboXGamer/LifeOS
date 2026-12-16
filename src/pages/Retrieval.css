@@ -78,11 +78,6 @@
   letter-spacing: -0.04em;
 }
 
-.retrieval-empty p {
-  color: hsl(225 13% 47%);
-  font-size: 0.76rem;
-}
-
 .retrieval-header .primary-action {
   min-height: 38px;
   display: inline-flex;
@@ -166,25 +161,6 @@
 .retrieval-section > header small {
   color: hsl(225 12% 50%);
   font-size: 0.67rem;
-}
-
-.retrieval-empty {
-  min-height: 280px;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.retrieval-empty > span {
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-lg);
-  color: var(--color-purple);
-  background: var(--color-brand-soft);
 }
 
 @media (max-width: 680px) {

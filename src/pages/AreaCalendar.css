@@ -12,20 +12,6 @@
   justify-content: space-between;
   gap: 20px;
 }
-.calendar-product-header > .primary-action {
-  min-height: 39px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  border-radius: var(--radius-md);
-  padding: 0 14px;
-  color: white;
-  background: var(--color-purple);
-  cursor: pointer;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-}
 .calendar-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -422,7 +408,7 @@
     align-items: flex-start;
     flex-direction: column;
   }
-  .calendar-product-header > .primary-action {
+  .calendar-product-header .ui-btn {
     width: 100%;
     justify-content: center;
   }

@@ -3,6 +3,7 @@ import { useParams } from "@solidjs/router";
 import type { Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { Icon, type IconName } from "../Icon";
+import { Button, EmptyState, Notice } from "../components/ui";
 import { createMutation, toError } from "../convex";
 import { useItems, type ItemType } from "../features/items/context";
 import { ItemTableHeader, ItemTableRow } from "../features/items/ItemTable";
@@ -98,18 +99,17 @@ export default function AreaDetail() {
                 <a href={`/app/areas/${areaId()}/calendar`}>
                   <Icon name="calendar" size={17} /> Calendar
                 </a>
-                <button
-                  type="button"
-                  class="primary-action"
+                <Button
+                  variant="primary"
                   onClick={() => panel.createItem({ area: areaId() })}
                 >
                   <Icon name="plus" size={18} /> New Item
-                </button>
+                </Button>
               </div>
             </header>
 
             <Show when={error()}>
-              {(message) => <p class="area-detail-error">{message()}</p>}
+              {(message) => <Notice tone="error">{message()}</Notice>}
             </Show>
 
             <section
@@ -221,32 +221,34 @@ export default function AreaDetail() {
 
 function AreaEmpty(props: { filtered: boolean; onCreate: () => void }) {
   return (
-    <div class="area-detail-empty">
-      <span>
-        <Icon name={props.filtered ? "search" : "list"} size={26} />
-      </span>
-      <h3>{props.filtered ? "No matching Items" : "Nothing here yet"}</h3>
-      <p>
-        {props.filtered
+    <EmptyState
+      icon={props.filtered ? "search" : "list"}
+      title={props.filtered ? "No matching Items" : "Nothing here yet"}
+      text={
+        props.filtered
           ? "Try another search or Item type."
-          : "Add the first Item you want to keep in view inside this Area."}
-      </p>
+          : "Add the first Item you want to keep in view inside this Area."
+      }
+    >
       <Show when={!props.filtered}>
-        <button onClick={props.onCreate}>Create an Item</button>
+        <Button variant="primary" onClick={props.onCreate}>
+          Create an Item
+        </Button>
       </Show>
-    </div>
+    </EmptyState>
   );
 }
 
 function AreaUnavailable() {
   return (
-    <div class="area-detail-empty">
-      <span>
-        <Icon name="folder" size={26} />
-      </span>
-      <h3>Area unavailable</h3>
-      <p>This Area may have been archived or removed.</p>
-      <a href="/app/areas">Return to Areas</a>
-    </div>
+    <EmptyState
+      icon="folder"
+      title="Area unavailable"
+      text="This Area may have been archived or removed."
+    >
+      <a class="primary-action" href="/app/areas">
+        Return to Areas
+      </a>
+    </EmptyState>
   );
 }

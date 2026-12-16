@@ -13,6 +13,13 @@ import { nanoid } from "nanoid";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
 import { Icon, type IconName } from "../Icon";
+import {
+  Button,
+  EmptyState,
+  Field,
+  IconButton,
+  Notice,
+} from "../components/ui";
 import { createMutation, createQuery, toError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
 import { useItems, type ItemInput } from "../features/items/context";
@@ -191,47 +198,38 @@ export default function Areas() {
               <Icon name="list" size={16} />
             </button>
           </div>
-          <button
-            type="button"
-            class="primary-action"
-            onClick={() => openEditor("new")}
-          >
+          <Button variant="primary" onClick={() => openEditor("new")}>
             <Icon name="plus" size={18} />
             New Area
-          </button>
+          </Button>
         </div>
       </header>
 
       <Show when={error()}>
         {(message) => (
-          <p class="areas-error" role="alert">
+          <Notice tone="error" onDismiss={() => setError(null)}>
             {message()}
-            <button type="button" onClick={() => setError(null)}>
-              Dismiss
-            </button>
-          </p>
+          </Notice>
         )}
       </Show>
 
       <Errored
-        fallback={(reason) => <p class="areas-error">{String(reason)}</p>}
+        fallback={(reason) => <Notice tone="error">{String(reason)}</Notice>}
       >
         <Loading fallback={<AreasSkeleton />}>
           <Show
             when={areas.length > 0}
             fallback={
-              <div class="areas-empty">
-                <span>
-                  <Icon name="grid" size={27} />
-                </span>
-                <h3>Create your first Area</h3>
-                <p>
-                  Start with one part of life you want to protect from drift.
-                </p>
-                <button type="button" onClick={() => openEditor("new")}>
+              <EmptyState
+                class="areas-empty-fill"
+                icon="grid"
+                title="Create your first Area"
+                text="Start with one part of life you want to protect from drift."
+              >
+                <Button variant="primary" onClick={() => openEditor("new")}>
                   Create an Area
-                </button>
-              </div>
+                </Button>
+              </EmptyState>
             }
           >
             <div class={["areas-grid", `view-${view()}`]}>
@@ -362,24 +360,24 @@ export function AreaEditor(props: {
                 <p>Give this part of life a clear identity.</p>
               </div>
             </div>
-            <button type="button" aria-label="Close" onClick={props.onClose}>
+            <IconButton label="Close" onClick={props.onClose}>
               <Icon name="close" size={18} />
-            </button>
+            </IconButton>
           </header>
           <form onSubmit={submit}>
-            <label>
-              <span>Name</span>
+            <Field label="Name">
               <input
+                class="ui-input"
                 name="name"
                 value={props.area?.name ?? ""}
                 maxlength="80"
                 autofocus
                 required
               />
-            </label>
-            <label>
-              <span>Description</span>
+            </Field>
+            <Field label="Description">
               <textarea
+                class="ui-input ui-textarea"
                 name="description"
                 rows="3"
                 maxlength="5000"
@@ -387,7 +385,7 @@ export function AreaEditor(props: {
               >
                 {props.area?.description ?? ""}
               </textarea>
-            </label>
+            </Field>
             <fieldset class="area-choice-field">
               <legend>Icon</legend>
               <input type="hidden" name="icon" value={icon()} />
@@ -432,12 +430,12 @@ export function AreaEditor(props: {
               </div>
             </fieldset>
             <footer>
-              <button type="button" onClick={props.onClose}>
+              <Button variant="secondary" type="button" onClick={props.onClose}>
                 Cancel
-              </button>
-              <button type="submit" class="primary-action">
+              </Button>
+              <Button variant="primary" type="submit">
                 {props.area ? "Save changes" : "Create Area"}
-              </button>
+              </Button>
             </footer>
           </form>
         </section>

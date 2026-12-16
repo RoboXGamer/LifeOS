@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import { Icon } from "../Icon";
+import { EmptyState } from "../components/ui";
 import { createQuery } from "../convex";
 import { ItemRow } from "../features/items/ItemRow";
 import {
@@ -96,23 +97,22 @@ export default function Search() {
       <Show
         when={query()}
         fallback={
-          <div class="retrieval-empty">
-            <span>
-              <Icon name="search" size={25} />
-            </span>
-            <h3>Search everything</h3>
-            <p>Try a title, description, Item type, tag, or Area name.</p>
-          </div>
+          <EmptyState
+            icon="search"
+            title="Search everything"
+            text="Try a title, description, Item type, tag, or Area name."
+          />
         }
       >
         <div class="retrieval-scroll search-result-list">
           <For
             each={results()}
             fallback={
-              <div class="retrieval-empty">
-                <h3>No results</h3>
-                <p>Try another phrase or Item type.</p>
-              </div>
+              <EmptyState
+                icon="search"
+                title="No results"
+                text="Try another phrase or Item type."
+              />
             }
             keyed={(item) => item._id}
           >

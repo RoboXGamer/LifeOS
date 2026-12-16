@@ -126,18 +126,6 @@
   font-size: 1rem;
 }
 
-.inbox-panel > header > button {
-  width: 35px;
-  height: 35px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-md);
-  color: hsl(225 14% 40%);
-  background: hsl(228 35% 96%);
-  cursor: pointer;
-}
-
 .inbox-capture {
   display: grid;
   gap: 7px;
@@ -221,49 +209,8 @@
   font-weight: var(--font-weight-strong);
 }
 
-.inbox-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.inbox-notice {
   margin: 10px 14px 0;
-  padding: 8px 9px;
-  border: 1px solid var(--color-danger-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-danger);
-  background: var(--color-danger-bg);
-  font-size: 0.66rem;
-}
-
-.inbox-connection {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 10px 14px 0;
-  padding: 8px 9px;
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-warning);
-  background: var(--color-warning-bg);
-  font-size: 0.65rem;
-}
-
-.inbox-connection span {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  border-radius: var(--radius-full);
-  background: var(--color-warning-dot);
-  box-shadow: 0 0 0 3px rgb(213 169 44 / 14%);
-}
-
-.inbox-error button {
-  border: 0;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-  font-size: 0.64rem;
-  font-weight: var(--font-weight-bold);
 }
 
 .inbox-list-heading {
@@ -351,36 +298,6 @@
 
 .inbox-item > svg {
   color: hsl(225 11% 56%);
-}
-
-.inbox-empty {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 7px;
-  min-height: 210px;
-  padding: 20px;
-  text-align: center;
-}
-
-.inbox-empty > span {
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-lg);
-  color: var(--color-purple);
-  background: color-mix(in srgb, var(--color-purple) 10%, white);
-}
-
-.inbox-empty h3 {
-  font-size: 0.85rem;
-}
-
-.inbox-empty p {
-  max-width: 250px;
-  color: hsl(225 12% 48%);
-  font-size: 0.68rem;
 }
 
 .inbox-account-prompt {

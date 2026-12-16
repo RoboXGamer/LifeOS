@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon } from "../../Icon";
+import { Badge } from "../../components/ui";
 import type { ItemView } from "./context";
 import {
   dueDateLabel,
@@ -70,33 +71,47 @@ export function ItemRow(props: {
       </div>
       <Show when={item().priority}>
         {(priority) => (
-          <span class={`product-priority p${priority()}`}>
+          <Badge
+            tone={
+              priority() === 1
+                ? "danger"
+                : priority() === 2
+                  ? "warning"
+                  : "success"
+            }
+          >
             {priorityLabel(priority())}
-          </span>
+          </Badge>
         )}
       </Show>
       <Show when={item().type === "Task" && item().status}>
         {(status) => (
-          <span
-            class={`product-status status-${status().toLowerCase().replace(" ", "-")}`}
+          <Badge
+            class="row-status-badge"
+            tone={
+              status() === "Done"
+                ? "success"
+                : status() === "In Progress"
+                  ? "brand"
+                  : "neutral"
+            }
           >
             {status()}
-          </span>
+          </Badge>
         )}
       </Show>
       <Show when={item().type === "Expense" || item().type === "Income"}>
-        <span
-          class={[
-            "product-financial-state",
-            {
-              realized:
-                item().financialState === "Spent" ||
-                item().financialState === "Received",
-            },
-          ]}
+        <Badge
+          class="row-status-badge"
+          tone={
+            item().financialState === "Spent" ||
+            item().financialState === "Received"
+              ? "success"
+              : "neutral"
+          }
         >
           {itemStatusLabel(item())}
-        </span>
+        </Badge>
       </Show>
       <Show when={item().amount !== undefined}>
         <span class="product-amount">

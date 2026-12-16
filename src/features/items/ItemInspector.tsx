@@ -10,6 +10,7 @@ import {
 } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon, type IconName } from "../../Icon";
+import { Badge, Button, Field, IconButton, Notice } from "../../components/ui";
 import {
   useItems,
   type FinancialState,
@@ -188,13 +189,9 @@ function InspectorHeader(props: {
           <h2>{props.title}</h2>
         </div>
       </div>
-      <button
-        type="button"
-        aria-label="Close inspector"
-        onClick={props.onClose}
-      >
+      <IconButton label="Close inspector" onClick={props.onClose}>
         <Icon name="close" size={18} />
-      </button>
+      </IconButton>
     </header>
   );
 }
@@ -336,24 +333,21 @@ function ItemForm(props: {
       <form class="item-form" onSubmit={submit}>
         <Show when={formError() ?? items.error()}>
           {(message) => (
-            <p class="item-panel-error" role="alert">
+            <Notice
+              tone="error"
+              onDismiss={() => {
+                setFormError(null);
+                items.clearError();
+              }}
+            >
               {message()}
-              <button
-                type="button"
-                onClick={() => {
-                  setFormError(null);
-                  items.clearError();
-                }}
-              >
-                Dismiss
-              </button>
-            </p>
+            </Notice>
           )}
         </Show>
 
-        <label class="item-title-field">
-          <span>Title</span>
+        <Field label="Title">
           <input
+            class="ui-input ui-input--title"
             value={title()}
             maxlength="200"
             placeholder="What needs your attention?"
@@ -361,12 +355,12 @@ function ItemForm(props: {
             required
             onInput={(event) => setTitle(event.currentTarget.value)}
           />
-        </label>
+        </Field>
 
         <div class="item-form-grid">
-          <label>
-            <span>Type</span>
+          <Field label="Type">
             <select
+              class="ui-input"
               value={type() ?? ""}
               onInput={(event) => {
                 const nextType = (event.currentTarget.value ||
@@ -391,10 +385,10 @@ function ItemForm(props: {
                 {(itemType) => <option value={itemType}>{itemType}</option>}
               </For>
             </select>
-          </label>
-          <label>
-            <span>Area</span>
+          </Field>
+          <Field label="Area">
             <select
+              class="ui-input"
               value={areaId()}
               onInput={(event) => {
                 const nextAreaId = event.currentTarget.value;
@@ -409,7 +403,7 @@ function ItemForm(props: {
                 {(area) => <option value={area._id}>{area.name}</option>}
               </For>
             </select>
-          </label>
+          </Field>
         </div>
         <Show when={initial?.type && type() !== initial.type}>
           <p class="field-note">
@@ -421,9 +415,9 @@ function ItemForm(props: {
         <Show when={type() === "Task"}>
           <div class="item-form-grid">
             <Show when={!shared()}>
-              <label>
-                <span>Status</span>
+              <Field label="Status">
                 <select
+                  class="ui-input"
                   value={status()}
                   onInput={(event) =>
                     setStatus(event.currentTarget.value as ItemStatus)
@@ -435,11 +429,11 @@ function ItemForm(props: {
                     )}
                   </For>
                 </select>
-              </label>
+              </Field>
             </Show>
-            <label>
-              <span>Priority</span>
+            <Field label="Priority">
               <select
+                class="ui-input"
                 value={priority()}
                 onInput={(event) => setPriority(event.currentTarget.value)}
               >
@@ -448,15 +442,15 @@ function ItemForm(props: {
                 <option value="2">Medium</option>
                 <option value="3">Low</option>
               </select>
-            </label>
+            </Field>
           </div>
         </Show>
 
         <Show when={moneyType()}>
           <div class="item-form-grid money-row">
-            <label>
-              <span>Amount</span>
+            <Field label="Amount">
               <input
+                class="ui-input"
                 type="number"
                 min="0"
                 step="0.01"
@@ -464,10 +458,10 @@ function ItemForm(props: {
                 placeholder="0.00"
                 onInput={(event) => setAmount(event.currentTarget.value)}
               />
-            </label>
-            <label>
-              <span>Status</span>
+            </Field>
+            <Field label="Status">
               <select
+                class="ui-input"
                 value={financialState()}
                 onInput={(event) =>
                   setFinancialState(event.currentTarget.value as FinancialState)
@@ -486,22 +480,22 @@ function ItemForm(props: {
                   <option value="Spent">Spent</option>
                 </Show>
               </select>
-            </label>
+            </Field>
           </div>
         </Show>
 
         <div class="item-form-grid">
-          <label>
-            <span>Due date</span>
+          <Field label="Due date">
             <input
+              class="ui-input"
               type="date"
               value={dueDate()}
               onInput={(event) => setDueDate(event.currentTarget.value)}
             />
-          </label>
-          <label>
-            <span>Parent</span>
+          </Field>
+          <Field label="Parent">
             <select
+              class="ui-input"
               value={parentId()}
               disabled={hasChildren() || !areaId()}
               onInput={(event) => {
@@ -516,7 +510,7 @@ function ItemForm(props: {
                 {(parent) => <option value={parent._id}>{parent.title}</option>}
               </For>
             </select>
-          </label>
+          </Field>
         </div>
         <Show when={hasChildren()}>
           <p class="field-note">
@@ -524,10 +518,9 @@ function ItemForm(props: {
           </p>
         </Show>
 
-        <label>
-          <span>Tags</span>
+        <Field label="Tags" hint="Separate tags with commas.">
           <input
-            class="item-tags-input"
+            class="ui-input item-tags-input"
             value={tags()}
             list="life-os-tags"
             placeholder="urgent, waiting, reference"
@@ -538,25 +531,24 @@ function ItemForm(props: {
               {(tag) => <option value={tag.name} />}
             </For>
           </datalist>
-          <small>Separate tags with commas.</small>
-        </label>
+        </Field>
 
-        <label>
-          <span>Description</span>
+        <Field label="Description">
           <textarea
+            class="ui-input ui-textarea"
             rows="5"
             maxlength="5000"
             placeholder="Add context, notes, or the next useful detail."
             value={description()}
             onInput={(event) => setDescription(event.currentTarget.value)}
           />
-        </label>
+        </Field>
 
         <footer>
-          <button type="button" onClick={props.onClose}>
+          <Button variant="secondary" type="button" onClick={props.onClose}>
             Cancel
-          </button>
-          <button type="submit" class="primary-action" disabled={saving()}>
+          </Button>
+          <Button variant="primary" type="submit" disabled={saving()}>
             {saving()
               ? "Saving…"
               : props.item
@@ -564,7 +556,7 @@ function ItemForm(props: {
                 : props.initialType?.() === "Event"
                   ? "Create event"
                   : "Create Item"}
-          </button>
+          </Button>
         </footer>
       </form>
     </>
@@ -601,12 +593,9 @@ function ItemViewPanel(props: {
       <div class="item-view">
         <Show when={items.error()}>
           {(message) => (
-            <p class="item-panel-error" role="alert">
+            <Notice tone="error" onDismiss={items.clearError}>
               {message()}
-              <button type="button" onClick={items.clearError}>
-                Dismiss
-              </button>
-            </p>
+            </Notice>
           )}
         </Show>
         <div class="item-view-title">
@@ -635,26 +624,36 @@ function ItemViewPanel(props: {
           </Show>
           <Show when={itemStatusLabel(item()) || !shared()}>
             <ItemProperty icon="list" label="Status">
-              <span
-                class={[
-                  "item-property-badge",
-                  `status-${itemStatusLabel(item())?.toLowerCase().replace(" ", "-") ?? "none"}`,
-                ]}
+              <Badge
+                tone={
+                  itemStatusLabel(item()) === "Done" ||
+                  itemStatusLabel(item()) === "Spent" ||
+                  itemStatusLabel(item()) === "Received"
+                    ? "success"
+                    : itemStatusLabel(item()) === "In Progress"
+                      ? "brand"
+                      : "neutral"
+                }
               >
                 {itemStatusLabel(item()) ?? "None"}
-              </span>
+              </Badge>
             </ItemProperty>
           </Show>
           <Show when={item().priority !== undefined || !shared()}>
             <ItemProperty icon="flag" label="Priority">
-              <span
-                class={[
-                  "item-property-badge",
-                  `priority-${priorityLabel(item().priority)?.toLowerCase() ?? "none"}`,
-                ]}
+              <Badge
+                tone={
+                  priorityLabel(item().priority) === "High"
+                    ? "danger"
+                    : priorityLabel(item().priority) === "Medium"
+                      ? "warning"
+                      : priorityLabel(item().priority) === "Low"
+                        ? "success"
+                        : "neutral"
+                }
               >
                 {priorityLabel(item().priority) ?? "None"}
-              </span>
+              </Badge>
             </ItemProperty>
           </Show>
           <Show when={item().dueDate}>

@@ -81,60 +81,12 @@
   background: hsl(250 75% 96%);
   font-size: 0.57rem;
 }
-.product-priority {
-  border: 0;
-  min-width: 28px;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm);
-  font-size: 0.57rem;
-  font-weight: 800;
-  text-align: center;
-}
-button.product-priority {
-  cursor: pointer;
-}
-button.product-priority:hover {
-  box-shadow:
-    0 0 0 2px white,
-    0 0 0 4px currentColor;
-}
-.product-priority.p1 {
-  color: var(--color-priority-high);
-  background: var(--color-danger-bg-soft);
-}
-.product-priority.p2 {
-  color: var(--color-priority-medium);
-  background: var(--color-priority-medium-bg);
-}
-.product-priority.p3 {
-  color: var(--color-success);
-  background: var(--color-success-bg);
-}
 .product-amount,
 .product-child-count,
 .product-item-row time {
   color: hsl(225 13% 43%);
   font-size: 0.61rem;
   white-space: nowrap;
-}
-.product-status,
-.product-financial-state {
-  padding: 4px 7px;
-  border-radius: var(--radius-sm);
-  color: hsl(225 13% 43%);
-  background: hsl(228 38% 96%);
-  font-size: 0.57rem;
-  font-weight: var(--font-weight-strong);
-  white-space: nowrap;
-}
-.product-status.status-done,
-.product-financial-state.realized {
-  color: var(--color-success);
-  background: var(--color-success-bg);
-}
-.product-status.status-in-progress {
-  color: #8b6418;
-  background: var(--color-priority-medium-bg);
 }
 .product-child-count {
   padding: 4px 7px;
@@ -169,8 +121,7 @@ button.product-priority:hover {
     display: none;
   }
 
-  .product-status,
-  .product-financial-state {
+  .row-status-badge {
     display: none;
   }
 }

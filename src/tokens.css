@@ -60,6 +60,7 @@
   --shadow-xs: 0 3px 9px rgb(31 36 68 / 8%);
   --shadow-sm: 0 5px 16px rgb(36 42 76 / 4%);
   --shadow-button: 0 8px 20px rgb(90 69 229 / 18%);
+  --shadow-dialog: 0 26px 80px rgb(27 31 58 / 25%);
 
   /* Type */
   --font-family-sans: system-ui, "Segoe UI", Roboto, sans-serif;

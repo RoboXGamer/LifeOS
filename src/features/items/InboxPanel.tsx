@@ -2,6 +2,7 @@ import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
+import { EmptyState, IconButton, Notice } from "../../components/ui";
 import { createConnectionState, createQuery } from "../../convex";
 import { useWorkspaces } from "../workspaces/context";
 import { useItems, type ItemView } from "./context";
@@ -161,13 +162,9 @@ export function InboxPanel(props: {
               <h2>Inbox</h2>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label="Close Inbox"
-            onClick={() => props.onClose()}
-          >
+          <IconButton label="Close Inbox" onClick={() => props.onClose()}>
             <Icon name="close" size={18} />
-          </button>
+          </IconButton>
         </header>
 
         <form class="inbox-capture" onSubmit={capture}>
@@ -227,26 +224,23 @@ export function InboxPanel(props: {
             connection().hasEverConnected && !connection().isWebSocketConnected
           }
         >
-          <p class="inbox-connection" role="status">
-            <span />
+          <Notice tone="warning" class="inbox-notice">
             Reconnecting. Your list is still available.
-          </p>
+          </Notice>
         </Show>
 
         <Show when={openError() || items.error()}>
           {(message) => (
-            <p class="inbox-error" role="alert">
+            <Notice
+              class="inbox-notice"
+              tone="error"
+              onDismiss={() => {
+                setOpenError("");
+                items.clearError();
+              }}
+            >
               {message()}
-              <button
-                type="button"
-                onClick={() => {
-                  setOpenError("");
-                  items.clearError();
-                }}
-              >
-                Dismiss
-              </button>
-            </p>
+            </Notice>
           )}
         </Show>
 
@@ -258,13 +252,11 @@ export function InboxPanel(props: {
           <For
             each={inboxItems()}
             fallback={
-              <div class="inbox-empty">
-                <span>
-                  <Icon name="sparkle" size={23} />
-                </span>
-                <h3>Your mind is clear</h3>
-                <p>Captured thoughts will wait here until you organize them.</p>
-              </div>
+              <EmptyState
+                icon="sparkle"
+                title="Your mind is clear"
+                text="Captured thoughts will wait here until you organize them."
+              />
             }
             keyed={(item) => item._id}
           >

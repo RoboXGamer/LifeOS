@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import { api } from "../../convex/_generated/api";
 import { createQuery } from "../convex";
 import { Icon } from "../Icon";
+import { Button, EmptyState } from "../components/ui";
 import { ItemTableHeader, ItemTableRow } from "../features/items/ItemTable";
 import { compactDateLabel, localDateKey } from "../features/items/dates";
 import { useItems, type ItemView } from "../features/items/context";
@@ -39,25 +40,19 @@ export default function Upcoming() {
     <section class="retrieval-page">
       <header class="retrieval-header">
         <h2>Upcoming</h2>
-        <button
-          type="button"
-          class="primary-action"
-          onClick={() => panel.createItem()}
-        >
+        <Button variant="primary" onClick={() => panel.createItem()}>
           <Icon name="plus" size={17} />
           New Item
-        </button>
+        </Button>
       </header>
       <Show
         when={groups().length > 0}
         fallback={
-          <div class="retrieval-empty">
-            <span>
-              <Icon name="calendar" size={25} />
-            </span>
-            <h3>Nothing scheduled yet</h3>
-            <p>Future Tasks and Events will appear here in date order.</p>
-          </div>
+          <EmptyState
+            icon="calendar"
+            title="Nothing scheduled yet"
+            text="Future Tasks and Events will appear here in date order."
+          />
         }
       >
         <div class="retrieval-scroll">
