@@ -278,8 +278,11 @@
   outline-offset: 2px;
 }
 
-.inbox-add--editing {
+.inbox-add {
   cursor: text;
+}
+
+.inbox-item.inbox-add--filled {
   border-style: solid;
   border-color: color-mix(
     in srgb,
@@ -289,13 +292,15 @@
   background: var(--color-surface-hover);
 }
 
-.inbox-add--editing:focus-within {
+.inbox-item.inbox-add:focus-within {
+  border-style: solid;
   border-color: color-mix(in srgb, var(--color-purple) 58%, white);
+  background: var(--color-surface-hover);
   outline: 3px solid color-mix(in srgb, var(--color-purple) 10%, transparent);
   outline-offset: 2px;
 }
 
-.inbox-add--editing:hover {
+.inbox-item.inbox-add--filled:hover {
   border-color: color-mix(in srgb, var(--color-purple) 58%, white);
   background: var(--color-surface-hover);
 }

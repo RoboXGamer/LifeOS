@@ -22,7 +22,6 @@ export function InboxPanel(props: {
   const panel = useItemPanelRoute();
   const connection = createConnectionState();
   const [title, setTitle] = createSignal("");
-  const [capturing, setCapturing] = createSignal(false);
   const [opening, setOpening] = createSignal(false);
   const [openError, setOpenError] = createSignal("");
   const [dragging, setDragging] = createSignal(false);
@@ -108,13 +107,6 @@ export function InboxPanel(props: {
     }
   };
   let captureInput!: HTMLInputElement;
-  let addButton!: HTMLButtonElement;
-
-  const cancelCapture = () => {
-    setTitle("");
-    setCapturing(false);
-    queueMicrotask(() => addButton?.focus());
-  };
 
   onSettled(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -123,8 +115,10 @@ export function InboxPanel(props: {
         props.open &&
         !document.querySelector("dialog[open]")
       ) {
-        if (capturing()) cancelCapture();
-        else props.onClose();
+        if (title().trim()) {
+          setTitle("");
+          captureInput?.blur();
+        } else props.onClose();
       }
     };
     window.addEventListener("keydown", closeOnEscape);
@@ -206,54 +200,40 @@ export function InboxPanel(props: {
               </Show>
             )}
           </Show>
-          <Show
-            when={capturing()}
-            fallback={
-              <button
-                type="button"
-                ref={addButton}
-                class="inbox-item inbox-add"
-                aria-label="Add to Inbox"
-                disabled={!destination()}
-                onClick={() => setCapturing(true)}
-              >
-                <span>
-                  <Icon name="plus" size={18} />
-                </span>
-              </button>
-            }
+          <form
+            class={`inbox-item inbox-add${title().trim() ? " inbox-add--filled" : ""}`}
+            onSubmit={capture}
+            onClick={(event) => {
+              if (!(event.target as HTMLElement).closest("button"))
+                captureInput?.focus();
+            }}
           >
-            <form
-              class="inbox-item inbox-add inbox-add--editing"
-              onSubmit={capture}
-            >
-              <span>
+            <span>
+              {title().trim() ? (
                 <Icon name="inbox" size={17} />
-              </span>
-              <input
-                ref={(element) => {
-                  captureInput = element;
-                  element.focus();
-                }}
-                value={title()}
-                maxlength="200"
-                placeholder="What is on your mind?"
-                aria-label="Capture without organizing"
-                onInput={(event) => setTitle(event.currentTarget.value)}
-                onBlur={() => {
-                  if (!title().trim()) setCapturing(false);
-                }}
-              />
-              <button
-                type="submit"
-                class="inbox-add-submit"
-                aria-label="Add to Inbox"
-                disabled={!destination()}
-              >
+              ) : (
                 <Icon name="plus" size={18} />
-              </button>
-            </form>
-          </Show>
+              )}
+            </span>
+            <input
+              id="quick-capture"
+              ref={(element) => {
+                captureInput = element;
+              }}
+              value={title()}
+              maxlength="200"
+              aria-label="Capture without organizing"
+              onInput={(event) => setTitle(event.currentTarget.value)}
+            />
+            <button
+              type="submit"
+              class="inbox-add-submit"
+              aria-label="Add to Inbox"
+              disabled={!destination()}
+            >
+              <Icon name="plus" size={18} />
+            </button>
+          </form>
         </div>
 
         <Show

@@ -95,6 +95,11 @@ function AppShell(props: ParentProps) {
       if (desktop) {
         localStorage.setItem("life-os-inbox-collapsed", String(!open));
       }
+      if (open) {
+        queueMicrotask(() =>
+          document.querySelector<HTMLInputElement>("#quick-capture")?.focus(),
+        );
+      }
     },
   );
 
