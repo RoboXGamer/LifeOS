@@ -81,7 +81,7 @@
 
 .areas-grid {
   --card-height: 230px;
-  padding-right: 1rem;
+  padding-inline: 8px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -172,6 +172,18 @@
   background: var(--_deco-color);
   mask: url("./folder-back.svg") center / 100% 100% no-repeat;
   pointer-events: none;
+}
+
+.areas-grid:not(.view-list) .area-item .deco,
+.area-edit-preview__deco {
+  position: relative;
+  margin: -1px -1px 0;
+  background: color-mix(
+    in srgb,
+    var(--_deco-color) 14%,
+    var(--color-surface-solid)
+  );
+  background-clip: border-box;
 }
 
 .area-item:is(:hover, :focus-within) {
@@ -433,7 +445,7 @@
 
   .areas-grid {
     --card-height: 210px;
-    padding-right: 0;
+
     grid-template-columns: 1fr;
   }
 
