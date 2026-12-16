@@ -86,10 +86,11 @@
   min-height: 0;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 300px));
   grid-template-rows: repeat(auto-fill, var(--card-height));
   gap: 32px 16px;
   align-content: start;
+  justify-content: start;
   scrollbar-gutter: stable;
   padding-block: 24px;
 }
