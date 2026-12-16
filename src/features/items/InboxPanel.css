@@ -254,7 +254,7 @@
 }
 
 .inbox-add {
-  cursor: text;
+  cursor: pointer;
 }
 
 .inbox-item.inbox-add--filled {
@@ -289,6 +289,7 @@
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-sm);
+  cursor: pointer;
 }
 
 /* Empty add row: plus centered in the row, no icon tile */
