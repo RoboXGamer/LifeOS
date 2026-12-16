@@ -19,8 +19,7 @@ import { AuthProvider } from "./auth/context";
 
 const navItems = [
   { id: "areas", label: "Areas", icon: "grid" },
-  { id: "today", label: "Today", icon: "checkSquare" },
-  { id: "upcoming", label: "Upcoming", icon: "calendar" },
+  { id: "agenda", label: "Agenda", icon: "calendar" },
   { id: "tags", label: "Tags", icon: "tag" },
 ] as const;
 
@@ -50,7 +49,11 @@ function AppShell(props: ParentProps) {
   const navActive = (id: (typeof navItems)[number]["id"]) =>
     id === "areas"
       ? location.pathname.startsWith("/app/areas")
-      : location.pathname === `/app/${id}`;
+      : id === "agenda"
+        ? ["/app/today", "/app/upcoming", "/app/agenda"].includes(
+            location.pathname,
+          )
+        : location.pathname === `/app/${id}`;
   const closeInbox = (returnFocus = true) => {
     toggleInbox(false);
     if (returnFocus) {

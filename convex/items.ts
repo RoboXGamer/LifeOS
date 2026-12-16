@@ -307,58 +307,45 @@ export const listByArea = query({
   },
 });
 
-export const listToday = query({
+export const listAgenda = query({
   args: { workspaceId: v.id("workspaces"), date: v.string() },
   returns: v.array(itemView),
-  handler: async (ctx, args) => {
-    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
-    const date = cleanDueDate(args.date);
-    if (!date) return [];
-    const [items, areaIds] = await Promise.all([
-      ctx.db
-        .query("items")
-        .withIndex("by_workspaceId_and_dueDate", (q) =>
-          q.eq("workspaceId", args.workspaceId).eq("dueDate", date),
-        )
-        .take(300),
-      visibleAreaIds(ctx, args.workspaceId),
+  handler: async (ctx, { workspaceId, date }) => {
+    if (!(await findWorkspaceAccess(ctx, workspaceId))) return [];
+    const today = cleanDueDate(date);
+    if (!today) return [];
+    const areaIds = await visibleAreaIds(ctx, workspaceId);
+    const visible = (item: Doc<"items">) =>
+      item.areaId === null || areaIds.has(item.areaId);
+    const monday = new Date(today + "T00:00:00Z");
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const start = monday.toISOString().slice(0, 10);
+    const overdue = ctx.db
+      .query("items")
+      .withIndex("by_workspaceId_and_dueDate", (q) =>
+        q.eq("workspaceId", workspaceId).gt("dueDate", "").lt("dueDate", start),
+      )
+      .order("desc")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("archived"), false),
+          q.eq(q.field("type"), "Task"),
+          q.neq(q.field("status"), "Done"),
+        ),
+      );
+    const schedule = ctx.db
+      .query("items")
+      .withIndex("by_workspaceId_and_dueDate", (q) =>
+        q.eq("workspaceId", workspaceId).gte("dueDate", start),
+      )
+      .filter((q) => q.eq(q.field("archived"), false));
+    const [past, next] = await Promise.all([
+      overdue.take(150),
+      schedule.take(450),
     ]);
-    const visible = items.filter(
-      (item) =>
-        !item.archived && (item.areaId === null || areaIds.has(item.areaId)),
+    return Promise.all(
+      [...past, ...next].filter(visible).map((item) => itemWithTags(ctx, item)),
     );
-    return await Promise.all(visible.map((item) => itemWithTags(ctx, item)));
-  },
-});
-
-export const listUpcoming = query({
-  args: {
-    workspaceId: v.id("workspaces"),
-    afterDate: v.string(),
-    limit: v.optional(v.number()),
-  },
-  returns: v.array(itemView),
-  handler: async (ctx, args) => {
-    if (!(await findWorkspaceAccess(ctx, args.workspaceId))) return [];
-    const afterDate = cleanDueDate(args.afterDate);
-    if (!afterDate) return [];
-    const limit = Math.max(1, Math.min(Math.floor(args.limit ?? 150), 200));
-    const [items, areaIds] = await Promise.all([
-      ctx.db
-        .query("items")
-        .withIndex("by_workspaceId_and_dueDate", (q) =>
-          q.eq("workspaceId", args.workspaceId).gt("dueDate", afterDate),
-        )
-        .take(limit),
-      visibleAreaIds(ctx, args.workspaceId),
-    ]);
-    const visible = items.filter(
-      (item) =>
-        !item.archived &&
-        (item.type === "Task" || item.type === "Event") &&
-        (item.areaId === null || areaIds.has(item.areaId)),
-    );
-    return await Promise.all(visible.map((item) => itemWithTags(ctx, item)));
   },
 });
 

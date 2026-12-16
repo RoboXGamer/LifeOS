@@ -9,8 +9,7 @@ import Archive from "./pages/Archive";
 import Login from "./pages/Login";
 import Search from "./pages/Search";
 import Tags from "./pages/Tags";
-import Today from "./pages/Today";
-import Upcoming from "./pages/Upcoming";
+import Agenda from "./pages/Agenda";
 import { NotFoundPage } from "./pages/Placeholder";
 
 const Collaboration = lazy(() => import("./pages/Collaboration"));
@@ -46,8 +45,9 @@ const routes = defineRoutes([
       { path: "/areas", component: Areas },
       { path: "/areas/:areaId", component: AreaDetail },
       { path: "/areas/:areaId/calendar", component: AreaCalendar },
-      { path: "/today", component: Today },
-      { path: "/upcoming", component: Upcoming },
+      { path: "/agenda", component: Agenda },
+      { path: "/today", component: Agenda },
+      { path: "/upcoming", component: Agenda },
       { path: "/tags", component: Tags },
       { path: "/archive", component: Archive },
       { path: "/collaboration", component: Collaboration },
