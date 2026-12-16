@@ -3,7 +3,6 @@ import {
   createSignal,
   For,
   onSettled,
-  Show,
   type ParentProps,
 } from "solid-js";
 import "./App.css";
@@ -162,9 +161,7 @@ function AppShell(props: ParentProps) {
         <main class="main">{props.children}</main>
         <ItemInspector docked={desktopShell()} />
         <div id="area-inspector-host" class="area-inspector-host" />
-        <Show when={searchOpen()}>
-          <SearchPanel open={searchOpen()} onClose={closeSearch} />
-        </Show>
+        <SearchPanel open={searchOpen()} onClose={closeSearch} />
       </div>
     </>
   );

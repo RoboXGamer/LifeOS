@@ -208,12 +208,15 @@ export default function AreaDetail() {
           </>
         )}
       </Show>
-      <Show when={editingArea() && area()}>
-        <AreaEditor
-          area={area() ?? null}
-          onClose={() => setEditingArea(false)}
-          onSave={(input) => void saveArea(input)}
-        />
+      <Show when={area()}>
+        {(current) => (
+          <AreaEditor
+            area={current()}
+            open={editingArea()}
+            onClose={() => setEditingArea(false)}
+            onSave={(input) => void saveArea(input)}
+          />
+        )}
       </Show>
     </section>
   );

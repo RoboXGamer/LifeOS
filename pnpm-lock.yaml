@@ -26,6 +26,9 @@ importers:
       convex:
         specifier: ^1.51.0
         version: 1.51.0(react@19.2.8)
+      gsap:
+        specifier: 3.15.1
+        version: 3.15.1
       lucide-static:
         specifier: ^1.85.0
         version: 1.85.0
@@ -1132,6 +1135,9 @@ packages:
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
+
+  gsap@3.15.1:
+    resolution: {integrity: sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==}
 
   is-what@4.1.16:
     resolution: {integrity: sha512-ZhMwEosbFJkA0YhFnNDgTM4ZxDRsS6HqTo7qsZM08fehyRYIYa0yHu5R6mgo1n/8MgaPBXiPimPD77baVFYg+A==}
@@ -2403,6 +2409,8 @@ snapshots:
 
   gensync@1.0.0-beta.2:
     optional: true
+
+  gsap@3.15.1: {}
 
   is-what@4.1.16: {}
 

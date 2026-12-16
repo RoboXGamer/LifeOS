@@ -4,8 +4,10 @@ import {
   Loading,
   Show,
   action,
+  createEffect,
   createOptimisticStore,
   createSignal,
+  onSettled,
   untrack,
   until,
 } from "solid-js";
@@ -18,6 +20,7 @@ import {
   Field,
   Modal,
   Notice,
+  animateEnter,
   createInlineCreate,
 } from "../components/ui";
 import { createMutation, createQuery, toError } from "../convex";
@@ -132,6 +135,15 @@ export default function Areas() {
   const inlineCreate = createInlineCreate(async (name) =>
     createArea({ name, icon: "folder", color: areaColors[0] }),
   );
+  let gridEl!: HTMLDivElement;
+  let entered = false;
+  onSettled(() => {
+    if (entered || !gridEl || areas.length === 0) return;
+    entered = true;
+    animateEnter([...gridEl.querySelectorAll(".area-item, .area-add-card")], {
+      scale: true,
+    });
+  });
 
   const moveInboxItem = (itemId: string, areaId: Id<"areas">) => {
     const item = items.itemById(itemId);
@@ -196,7 +208,12 @@ export default function Areas() {
         fallback={(reason) => <Notice tone="error">{String(reason)}</Notice>}
       >
         <Loading fallback={<AreasSkeleton />}>
-          <div class={["areas-grid", `view-${view()}`]}>
+          <div
+            class={["areas-grid", `view-${view()}`]}
+            ref={(element) => {
+              gridEl = element;
+            }}
+          >
             <For each={areas} keyed={(area) => area._id}>
               {(area) => (
                 <article
@@ -304,6 +321,7 @@ export default function Areas() {
 
 export function AreaEditor(props: {
   area: Doc<"areas"> | null;
+  open: boolean;
   onClose: () => void;
   onSave: (input: AreaInput) => void;
 }) {
@@ -313,6 +331,16 @@ export function AreaEditor(props: {
     (initialArea?.icon as IconName) ?? "folder",
   );
   const [color, setColor] = createSignal(initialArea?.color ?? areaColors[0]);
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (!open) return;
+      const current = untrack(() => props.area);
+      setName(current?.name ?? "");
+      setIcon((current?.icon as IconName) ?? "folder");
+      setColor(current?.color ?? areaColors[0]);
+    },
+  );
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget as HTMLFormElement);
@@ -326,7 +354,7 @@ export function AreaEditor(props: {
 
   return (
     <Modal
-      open={true}
+      open={props.open}
       onOpenChange={(open) => {
         if (!open) props.onClose();
       }}
@@ -428,9 +456,14 @@ export function AreaEditor(props: {
 
 function AreasSkeleton() {
   return (
-    <div class="areas-grid" aria-label="Loading Areas">
+    <div
+      class="areas-grid"
+      role="status"
+      aria-label="Loading Areas"
+      aria-busy="true"
+    >
       <For each={[1, 2, 3]}>
-        {() => <div class="area-item area-skeleton" />}
+        {() => <div class="ui-skeleton ui-skeleton--card" aria-hidden="true" />}
       </For>
     </div>
   );

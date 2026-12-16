@@ -424,19 +424,6 @@
   padding-top: 4px;
 }
 
-.area-skeleton {
-  min-height: var(--card-height);
-  background: linear-gradient(100deg, #f5f6fb 30%, #fff 50%, #f5f6fb 70%);
-  background-size: 220% 100%;
-  animation: area-shimmer 1.4s infinite linear;
-}
-
-@keyframes area-shimmer {
-  to {
-    background-position-x: -220%;
-  }
-}
-
 @media (max-width: 680px) {
   .areas-header {
     align-items: start;

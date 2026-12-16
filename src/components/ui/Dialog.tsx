@@ -3,6 +3,7 @@ import { Dialog } from "@kobalte/core/dialog";
 import { AlertDialog } from "@kobalte/core/alert-dialog";
 import { Icon, type IconName } from "../../Icon";
 import "./ui.css";
+import "./motion/motion.css";
 
 /**
  * Accessible modal dialog built on Kobalte (focus trap, escape,

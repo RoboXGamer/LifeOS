@@ -2,7 +2,7 @@ import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
-import { IconButton, Notice } from "../../components/ui";
+import { IconButton, Notice, animatePanelIn } from "../../components/ui";
 import { createConnectionState, createQuery } from "../../convex";
 import { useWorkspaces } from "../workspaces/context";
 import { useItems, type ItemView } from "./context";
@@ -107,6 +107,13 @@ export function InboxPanel(props: {
     }
   };
   let captureInput!: HTMLInputElement;
+  let panelElement!: HTMLElement;
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (open) animatePanelIn(panelElement, { x: -18 });
+    },
+  );
 
   onSettled(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -144,6 +151,9 @@ export function InboxPanel(props: {
       }}
     >
       <aside
+        ref={(element) => {
+          panelElement = element;
+        }}
         class="inbox-panel"
         role={
           props.open ? (props.docked ? "complementary" : "dialog") : undefined

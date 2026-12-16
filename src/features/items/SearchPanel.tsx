@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { Icon } from "../../Icon";
 import { useItems } from "./context";
@@ -12,6 +12,12 @@ export function SearchPanel(props: { open: boolean; onClose: () => void }) {
   const panel = useItemPanelRoute();
   const navigate = useNavigate();
   const [input, setInput] = createSignal("");
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (open) setInput("");
+    },
+  );
   const results = () => {
     const query = input().trim().toLowerCase();
     if (!query) return [];

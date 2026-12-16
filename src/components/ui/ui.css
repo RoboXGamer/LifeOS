@@ -356,6 +356,36 @@
   }
 }
 
+.ui-skeleton-region {
+  display: grid;
+  gap: 12px;
+}
+
+.ui-skeleton {
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  animation: lifeos-skeleton-pulse var(--motion-skeleton-cycle) ease-in-out
+    infinite;
+}
+
+.ui-skeleton--card {
+  min-height: 230px;
+}
+
+.ui-skeleton--row {
+  min-height: 52px;
+}
+
+.ui-skeleton--text {
+  height: 14px;
+  width: 60%;
+}
+
+.ui-skeleton--panel {
+  min-height: 180px;
+  width: 100%;
+}
+
 .ui-sr-only {
   position: absolute;
   width: 1px;

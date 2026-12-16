@@ -5,3 +5,12 @@ export { EmptyState } from "./EmptyState";
 export { Field } from "./Field";
 export { Modal } from "./Dialog";
 export { createInlineCreate } from "./useInlineCreate";
+export { Skeleton, type SkeletonVariant } from "./Skeleton";
+export { LoadingRegion } from "./LoadingRegion";
+export {
+  animateEnter,
+  animatePanelIn,
+  animatePanelOut,
+  captureFlip,
+  playFlip,
+} from "./motion/engine";

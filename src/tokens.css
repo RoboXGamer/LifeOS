@@ -80,6 +80,22 @@
   --duration-base: 150ms;
   --duration-slow: 200ms;
   --ease-standard: ease;
+  --motion-duration-enter: 220ms;
+  --motion-duration-panel: 260ms;
+  --motion-duration-exit: 120ms;
+  --motion-duration-move: 180ms;
+  --motion-duration-feedback: 120ms;
+  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-distance-enter: 8px;
+  --motion-distance-panel: 18px;
+  --motion-scale-enter: 0.98;
+  --motion-stagger-step: 20ms;
+  --motion-stagger-cap: 80ms;
+  --motion-skeleton-cycle: 1200ms;
+  --motion-loading-delay: 100ms;
 
   /* Z-index */
   --z-raised: 1;
