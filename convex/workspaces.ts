@@ -9,18 +9,8 @@ import {
   visibleWorkspaces,
 } from "./lib/auth";
 import { checkedTimezone } from "./lib/collaboration";
-import { cleanName } from "./lib/validation";
+import { cleanName, defaultTags } from "./lib/validation";
 import { workspaceDoc } from "./lib/validators";
-
-const defaultTags = [
-  "urgent",
-  "waiting",
-  "recurring",
-  "idea",
-  "reference",
-  "client",
-  "order",
-];
 
 export const list = query({
   args: {},

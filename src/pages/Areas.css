@@ -59,8 +59,7 @@
   box-shadow: 0 4px 10px rgb(90 69 229 / 24%);
 }
 
-.primary-action,
-.secondary-action {
+.primary-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -78,12 +77,6 @@
   color: white;
   background: var(--color-purple);
   box-shadow: 0 8px 20px rgb(90 69 229 / 18%);
-}
-
-.secondary-action {
-  border: 1px solid var(--color-border);
-  color: hsl(225 14% 38%);
-  background: white;
 }
 
 .areas-grid {
@@ -114,7 +107,6 @@
   display: grid;
   grid-template-rows: 1fr auto;
   border: 1px solid var(--color-border);
-  /* overflow: hidden; */
 
   .deco {
     border-radius: inherit;
@@ -485,12 +477,6 @@
   padding: 5px;
 }
 
-.area-form-row {
-  display: grid;
-  grid-template-columns: 1fr 110px;
-  gap: 12px;
-}
-
 .area-dialog form footer {
   display: flex;
   justify-content: end;
@@ -506,79 +492,6 @@
   cursor: pointer;
   font-size: 0.74rem;
   font-weight: 700;
-}
-
-.archive-dialog {
-  width: min(580px, 100%);
-}
-
-.archived-area-list {
-  display: grid;
-  gap: 6px;
-  padding: 14px;
-}
-
-.archived-area-list article {
-  display: grid;
-  grid-template-columns: 34px 1fr auto auto;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border-radius: 12px;
-  background: hsl(228 45% 98%);
-}
-
-.archived-area-list article > span {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  color: white;
-}
-
-.archived-area-list strong {
-  font-size: 0.8rem;
-}
-
-.archived-area-list button {
-  border: 1px solid var(--color-border);
-  border-radius: 9px;
-  padding: 6px 9px;
-  background: white;
-  cursor: pointer;
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
-.archived-area-list button.danger {
-  color: #b5354c;
-}
-
-.archive-empty {
-  padding: 32px;
-  color: hsl(225 13% 47%);
-  text-align: center;
-}
-
-.delete-dialog {
-  width: min(460px, 100%);
-}
-
-.delete-dialog > header > div > span {
-  color: #b5354c;
-  background: #fff0f3;
-}
-
-.danger-action {
-  border: 1px solid #b5354c;
-  border-radius: 11px;
-  padding: 8px 13px;
-  color: white;
-  background: #b5354c;
-  cursor: pointer;
-  font-size: 0.74rem;
-  font-weight: 750;
 }
 
 .area-skeleton {

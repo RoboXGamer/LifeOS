@@ -15,8 +15,6 @@
   },
   "dependencies": {
     "@convex-dev/better-auth": "0.13.1",
-    "@solid-primitives/refs": "3.0.0",
-    "@solidjs/meta": "2.0.0",
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.4",
     "better-auth": "1.7.29",

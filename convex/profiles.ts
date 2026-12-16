@@ -2,17 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
 import { currentProfile, requireProfile, visibleWorkspaces } from "./lib/auth";
-import { cleanUsername } from "./lib/validation";
-
-const defaultTags = [
-  "urgent",
-  "waiting",
-  "recurring",
-  "idea",
-  "reference",
-  "client",
-  "order",
-];
+import { cleanUsername, defaultTags } from "./lib/validation";
 
 export const linkAnonymousAccount = internalMutation({
   args: {

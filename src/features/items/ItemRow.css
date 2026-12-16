@@ -98,10 +98,6 @@ button.product-priority:hover {
     0 0 0 2px white,
     0 0 0 4px currentColor;
 }
-.product-priority.p0 {
-  color: hsl(225 12% 48%);
-  background: hsl(228 38% 96%);
-}
 .product-priority.p1 {
   color: #c32e49;
   background: #fff0f3;

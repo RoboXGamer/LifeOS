@@ -1,6 +1,5 @@
 import { createMemo, onCleanup, useContext, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { ConvexHttpClient } from "convex/browser";
 import type {
   FunctionArgs,
   FunctionReference,
@@ -13,14 +12,6 @@ import {
   type CreateQueryOptions,
   type MaybeAccessor,
 } from "./utils";
-
-export async function prefetchQuery<Query extends FunctionReference<"query">>(
-  client: ConvexHttpClient,
-  query: Query,
-  args: FunctionArgs<Query>,
-): Promise<FunctionReturnType<Query>> {
-  return client.query(query, args);
-}
 
 function hasOwnInitialValue<T>(
   options: CreateQueryOptions<T> | undefined,

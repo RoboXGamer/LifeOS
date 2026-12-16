@@ -142,7 +142,7 @@ function AppShell(props: ParentProps) {
         }}
       >
         <aside class="sidebar">
-          <span>{/* {sidebarW()} x {sidebarH()} */}</span>
+          <span />
           <nav class="nav-items">
             <button
               class={["nav-button", { active: inboxOpen() }]}

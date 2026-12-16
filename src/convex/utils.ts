@@ -10,9 +10,6 @@ export function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-export type QuerySsrSource = "server" | "hybrid" | "initial" | "client";
-
 export interface CreateQueryOptions<T> {
   initialValue?: T;
-  ssrSource?: QuerySsrSource;
 }

@@ -74,7 +74,6 @@ h5,
 h6,
 p,
 li,
-.fluid,
 textarea,
 input,
 select,
@@ -114,54 +113,26 @@ td {
   --variable-unit: 100cqi;
 }
 
-h1,
-.h1 {
+h1 {
   --fl: 5;
 }
-h2,
-.h2 {
+h2 {
   --fl: 4;
 }
-h3,
-.h3 {
+h3 {
   --fl: 3;
 }
-h4,
-.h4 {
+h4 {
   --fl: 2;
 }
-h5,
-.h5 {
+h5 {
   --fl: 1;
 }
 h6,
-.h6,
 p,
 li,
-body,
-.fs-base {
+body {
   --fl: 0;
-}
-.fs-xs {
-  --fl: -1;
-}
-.fs-s {
-  --fl: 1;
-}
-.fs-m {
-  --fl: 2;
-}
-.fs-l {
-  --fl: 3;
-}
-.fs-xl {
-  --fl: 4;
-}
-.fs-xxl {
-  --fl: 5;
-}
-.fs-xxxl {
-  --fl: 6;
 }
 
 :focus-visible {
@@ -187,7 +158,6 @@ body:has(.landing-page) {
   font-family: "DM Sans", "Segoe UI", sans-serif;
 }
 
-.landing-placeholder,
 .page-state {
   display: grid;
   place-content: center;
@@ -197,12 +167,6 @@ body:has(.landing-page) {
   padding: 32px;
 }
 
-.landing-placeholder {
-  max-width: 760px;
-  margin: auto;
-}
-
-.landing-placeholder span,
 .page-state > span {
   color: #5a45e5;
   font-size: 0.78rem;

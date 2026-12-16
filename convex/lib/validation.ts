@@ -94,6 +94,16 @@ export function cleanAmount(
   return Math.round(value * 100) / 100;
 }
 
+export const defaultTags = [
+  "urgent",
+  "waiting",
+  "recurring",
+  "idea",
+  "reference",
+  "client",
+  "order",
+];
+
 export function cleanTagName(value: string): {
   name: string;
   normalizedName: string;

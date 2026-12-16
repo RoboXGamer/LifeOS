@@ -1,13 +1,3 @@
-export function PlaceholderPage(props: { title: string }) {
-  return (
-    <section class="page-state">
-      <span>Life OS</span>
-      <h2>{props.title}</h2>
-      <p>This surface is prepared for its next product slice.</p>
-    </section>
-  );
-}
-
 export function NotFoundPage() {
   return (
     <main class="page-state page-state-full">

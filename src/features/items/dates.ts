@@ -22,14 +22,6 @@ export function workspaceDateKey(timestamp: number, timezone: string) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-export function longDateLabel(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(dateFromKey(value));
-}
-
 export function compactDateLabel(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     weekday: "short",
