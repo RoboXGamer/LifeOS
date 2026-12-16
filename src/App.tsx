@@ -84,7 +84,6 @@ function AppShell(props: ParentProps) {
     if (!desktopShell()) closeInbox(false);
   };
 
-  let prevInboxOpen = inboxOpen();
   createEffect(
     () => ({
       open: inboxOpen(),
@@ -94,12 +93,6 @@ function AppShell(props: ParentProps) {
       if (desktop) {
         localStorage.setItem("life-os-inbox-collapsed", String(!open));
       }
-      if (open && !prevInboxOpen) {
-        queueMicrotask(() =>
-          document.querySelector<HTMLInputElement>("#quick-capture")?.focus(),
-        );
-      }
-      prevInboxOpen = open;
     },
   );
 

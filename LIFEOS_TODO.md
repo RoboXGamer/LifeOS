@@ -90,7 +90,7 @@ Last updated: 2026-12-16
 ### 2026-12-16 — Page load par Inbox `+` input automatically focus nahi hona chahiye
 
 - **Status:** done
-- **Done (2026-12-16):** App focus effect ab sirf explicit `false → true` open transition par focus karta hai (initial mount run skip via prev-open tracking) — page load/resize par koi focus theft nahi, sidebar button se kholne par typing turant ready, submit-after refocus unchanged. Verified.
+- **Done (2026-12-16):** App focus effect se open-time focus poora hata diya hai (pehle sirf page-load skip kiya tha; user correction par explicit sidebar-open focus bhi remove kar diya — panel khulne par input automatically focus nahi hota). Row click par focus aur submit-after refocus unchanged. Verified.
 - **Gist (user wording):** "On page load no need to focus the inbox + automatically"
 - **Context / kyun:** Desktop par Inbox default open rehta hai (collapsed preference na ho to), aur page load hote hi capture input focus ho jata hai — bina user kuch kiye typing usi mein ja sakti hai, caret blink karta dikhta hai, screen-reader/keyboard context Inbox mein jump kar jata hai jabki user page dekhne/aane ke liye aaya hai. Yeh upar wali skeleton-row entry ke done-note ("panel open par auto-focus taake seedha typing") ko partially supersede karta hai: auto-focus ki jagah sirf **page-load** wali galat hai — user jab khud click karke typing shuru kare to waisa hi rahe.
 - **Affected area / files:**
@@ -273,3 +273,24 @@ Last updated: 2026-12-16
   - Circle ka diameter kitna ho — current oval ki height (~22px) wahi rakhein ya thoda bada (~24-26px) taaki bold digit saans le sake? (Assumed: visual check par final, range 22–26px.)
   - 2+ digit par strict circle (font chhota karke ghusao) ya graceful pill (min-width = diameter, baaki width badhe)? (Assumed: graceful pill — strict circle 100+ par toote ga.)
   - Badge ka background/text color same halka purple tint rahe (screenshot wala), ya bold badge ke saath solid purple + white digit zyada better lagega? (Assumed: tint wala hi rahega — user ne shape/font/alignment bola hai, color nahi.)
+
+### 2026-12-16 — Area card mein text ke left wala extra dusra (chhota) icon hatana
+
+- **Status:** open
+- **Gist (user wording):** "remove this extra 2nd icon joh text ke left mai hai not needed that one then" (attached screenshot: Areas page list view — "College" area row mein left purple deco block mein bada folder icon, aur uske baad title text "College" ke bilkul left ek aur chhota folder icon)
+- **Context / kyun:** Har area card par usi ka icon **do baar** dikhta hai: ek bada icon deco block mein (list view mein left purple block, grid view mein upar wale deco hisse mein), aur wahi icon chhota karke title text ke left mein bhi (`.area-title` row mein). Dusra icon pure duplication hai — deco wala icon pehle se area ki pehchan (icon + color) deta hai, title ke paas chhota version na koi nayi info deta hai na saaf lagta hai. Use hata kar title text seedha area-title ki padding se shuru hoga.
+- **Affected area / files:**
+  - Screenshot (user attached): `C:\Users\A5IN\.t3\userdata\attachments\mcp-launch-d93a236b2b576d3596ac6188dabe66a2ef2f8a9ec68e1ee6a42a420dc8ae7141-07b03e6a-a2d3-4345-929a-600d8f67fe4d.png`
+  - Real area card: `src/pages/Areas.tsx:240-242` — `.area-title` div ke andar `<Icon name={area().icon as IconName} />` (default size, `h3` ke left) yahi extra dusra icon hai, delete hoga. Pehla icon **rahega**: deco block wala bada icon (`Areas.tsx:234-238`, size 40, strokeWidth 1.3, deco-blobs ke saath)
+  - Inline-create form mein bhi same pattern hai: `src/pages/Areas.tsx:286-288` — `.area-title` mein `<Icon name="folder" />` input ke left. Yeh form create hote hi real card ban jata hai (card hi preview hai, upar wali inline-create entry), isliye consistency ke liye yahan se bhi chhota icon hatna assumed hai — warna Enter dabate hi icon achanak gayab hoga aur layout jump karega. (Neeche open question mein confirm note hai.)
+  - Layout: `src/pages/Areas.css:166-177` — `.area-title` flex hai (`gap: 10px`, `padding: 16px`, `color: var(--_deco-color)`). Icon hatne par `h3` seedha padding se shuru hoga; `.area-actions` (edit/archive buttons) par `margin-left: auto` hai isliye right side par koi farak nahi padega. `color: var(--_deco-color)` ab title row mein kisi aur element par istemal nahi bacha (h3 ka apna `color/text` hai CSS andar `:172-176`) — dead-declaration cleanup implementer decide karega, functional farak nahi
+  - Dono views par asar: markup ek hi hai, sirf CSS view badalti hai (`.areas-grid.view-list` mein deco left block ban jata hai — screenshot wala case; grid view mein deco upar). Ek line delete karne se dono views theek ho jayenge, koi view-specific CSS change assumed nahi
+  - A11y par koi loss nahi: chhota icon decorative duplicate tha; card link par `aria-label={\`Open ${area().name}\`}` (`Areas.tsx:224-228`) aur `<h3>` text pehle se hain
+- **Rough plan / steps:**
+  1. Real card ke `.area-title` se chhota `<Icon>` (`Areas.tsx:241`) hatao — sirf `<h3>{area().name}</h3>` + actions rahenge.
+  2. Inline-create form ke `.area-title` se bhi `<Icon name="folder" />` (`:287`) hatao taaki create ke baad card bilkul waisa hi dikhe jaisa typing ke time dikh raha tha (koi jump nahi).
+  3. Verify: `pnpm run build`; Areas grid + list dono views ke screenshots — deco block mein ek hi (bada) icon, title text bina dusre icon ke padding se shuru, hover/focus par actions pehle jaise, inline create flow unchanged.
+- **Priority guess:** Low (ek-line markup deletion, cosmetic duplication cleanup) — lekin har area card par dikhti hai.
+- **Open questions:**
+  - Inline-create form wala chhota folder icon bhi hatega (assumed haan, preview-consistency ke liye), ya sirf real card se hatna hai? (Assumed: dono jagah se hatega.)
+  - Title text ab padding se shuru hoga — list view mein deco block ke baad gap pehle hi chhota icon + gap tha, ab text deco block ke thoda paas aayega; yeh theek hai ya `.area-title` padding thoda badhana hai? (Assumed: jaisa hai waisa theek, screenshot par check hoga.)
