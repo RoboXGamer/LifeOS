@@ -1,0 +1,112 @@
+/* Dialog presence presets bound to Kobalte expanded/closed states.
+   The dialog root must stay mounted while closing for exit to play;
+   parents keep roots mounted (see Dialog usages). */
+.ui-dialog-overlay {
+  animation: lifeos-fade-in var(--motion-duration-enter)
+    var(--motion-ease-enter);
+}
+
+.ui-dialog-overlay[data-closed] {
+  animation: lifeos-fade-out var(--motion-duration-exit) var(--motion-ease-exit)
+    forwards;
+}
+
+.ui-dialog-content {
+  animation: lifeos-dialog-in var(--motion-duration-panel)
+    var(--motion-ease-enter);
+}
+
+.ui-dialog-content[data-closed] {
+  animation: lifeos-dialog-out var(--motion-duration-exit)
+    var(--motion-ease-exit) forwards;
+}
+
+.ui-dialog-content--docked {
+  animation-name: lifeos-docked-in;
+}
+
+.ui-dialog-content--docked[data-closed] {
+  animation-name: lifeos-docked-out;
+}
+
+@keyframes lifeos-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lifeos-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes lifeos-dialog-in {
+  from {
+    opacity: 0;
+    scale: var(--motion-scale-enter);
+  }
+}
+
+@keyframes lifeos-dialog-out {
+  to {
+    opacity: 0;
+    scale: var(--motion-scale-enter);
+  }
+}
+
+@keyframes lifeos-docked-in {
+  from {
+    opacity: 0;
+    translate: var(--motion-distance-panel) 0;
+  }
+}
+
+@keyframes lifeos-docked-out {
+  to {
+    opacity: 0;
+    translate: var(--motion-distance-panel) 0;
+  }
+}
+
+@keyframes lifeos-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .ui-dialog-overlay,
+  .ui-dialog-content,
+  .ui-skeleton {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+/* The app-level off policy includes CSS-owned Kobalte presence and skeletons. */
+html[data-motion="off"] {
+  scroll-behavior: auto;
+}
+html[data-motion="off"] #app *,
+html[data-motion="off"] .ui-dialog-overlay,
+html[data-motion="off"] .ui-dialog-content,
+html[data-motion="off"] .ui-skeleton {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

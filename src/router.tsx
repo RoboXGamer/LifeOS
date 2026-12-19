@@ -1,52 +1,60 @@
-import { Outlet, createRootRoute, createRoute, createRouter } from "@tanstack/solid-router";
+import { createRouter, defineRoutes, useNavigate } from "@solidjs/router";
+import { lazy, onSettled } from "solid-js";
 import App from "./App";
 import { LandingPage } from "./LandingPage";
-import { appRouteSearchSchema } from "./schemas";
+import AreaDetail from "./pages/AreaDetail";
+import AreaCalendar from "./pages/AreaCalendar";
+import Areas from "./pages/Areas";
+import Archive from "./pages/Archive";
+import Login from "./pages/Login";
+import Search from "./pages/Search";
+import Tags from "./pages/Tags";
+import Agenda from "./pages/Agenda";
+import { NotFoundPage } from "./pages/Placeholder";
 
-const rootRoute = createRootRoute({
-  validateSearch: (search: Record<string, unknown>) => appRouteSearchSchema.parse(search),
-  component: () => <Outlet/>
-});
+const Collaboration = lazy(() => import("./pages/Collaboration"));
 
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LandingPage });
-const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: "dashboard", component: App });
-const dashboardIndexRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "/" });
-const inboxRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "inbox" });
-const areasRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "areas" });
-const areaRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "areas/$areaId" });
-const areaCalendarRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "areas/$areaId/calendar" });
-const todayRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "today" });
-const upcomingRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "upcoming" });
-const searchRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "search" });
-const tagsRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "tags" });
-const archiveRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "archive" });
-const settingsRoute = createRoute({ getParentRoute: () => dashboardRoute, path: "settings" });
+export type ItemPanelMode = "view" | "edit" | "create" | "archived";
 
-const routeTree = rootRoute.addChildren([
-  indexRoute,
-  dashboardRoute.addChildren([
-    dashboardIndexRoute,
-    inboxRoute,
-    areasRoute,
-    areaRoute,
-    areaCalendarRoute,
-    todayRoute,
-    upcomingRoute,
-    searchRoute,
-    tagsRoute,
-    archiveRoute,
-    settingsRoute
-  ])
+export interface AppRouteSearch {
+  tag?: string;
+  item?: string;
+  mode?: ItemPanelMode;
+  parent?: string;
+  area?: string;
+  date?: string;
+  q?: string;
+  task?: string;
+  discussion?: string;
+  section?: string;
+  type?: "Event";
+}
+
+function AppHome() {
+  const navigate = useNavigate();
+  onSettled(() => navigate("/app/areas", { replace: true }));
+  return null;
+}
+
+const routes = defineRoutes([
+  { path: "/", component: LandingPage },
+  {
+    path: "/app",
+    component: App,
+    children: [
+      { path: "/", component: AppHome },
+      { path: "/areas", component: Areas },
+      { path: "/areas/:areaId", component: AreaDetail },
+      { path: "/areas/:areaId/calendar", component: AreaCalendar },
+      { path: "/agenda", component: Agenda },
+      { path: "/tags", component: Tags },
+      { path: "/archive", component: Archive },
+      { path: "/collaboration", component: Collaboration },
+      { path: "/login", component: Login },
+      { path: "/search", component: Search },
+    ],
+  },
+  { path: "*404", component: NotFoundPage },
 ]);
 
-export const router = createRouter({
-  routeTree,
-  defaultPreload: "intent",
-  scrollRestoration: true
-});
-
-declare module "@tanstack/solid-router" {
-  interface Register {
-    router: typeof router;
-  }
-}
+export const Router = createRouter({ routes });

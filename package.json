@@ -1,26 +1,42 @@
 {
   "name": "draft1",
   "private": true,
+  "packageManager": "pnpm@12.15.0",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --open",
     "build": "tsc -b && vite build",
+    "test:collaboration": "vitest run tests/collaboration.test.ts",
     "preview": "vite preview",
-    "convex": "convex"
+    "convex": "convex",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "ready": "pnpm run format:check && pnpm run build",
+    "test:motion": "vitest run tests/motion-identity.test.ts tests/motion-clock.test.ts"
   },
   "dependencies": {
-    "@solidjs/web": "2.0.0-beta.18",
-    "@tanstack/solid-router": "2.0.0-beta.23",
-    "convex": "^1.42.1",
-    "nanoid": "^5.1.16",
-    "solid-js": "2.0.0-beta.18",
-    "zod": "4.4.3"
+    "@convex-dev/better-auth": "0.13.1",
+    "@kobalte/core": "2.1.1",
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.5",
+    "better-auth": "1.7.29",
+    "convex": "^1.51.0",
+    "gsap": "3.15.1",
+    "highlight.js": "^11.13.0",
+    "lucide-static": "^1.85.0",
+    "markdown-it": "^15.1.0",
+    "nanoid": "6.0.2",
+    "solid-js": "2.0.5",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.1.0",
-    "typescript": "~6.0.2",
-    "vite": "^8.1.1",
-    "vite-plugin-solid": "3.0.0-next.10"
+    "@solidjs/vite-plugin": "3.0.1",
+    "@types/node": "^26.6.11",
+    "convex-test": "0.0.62",
+    "prettier": "3.10.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "4.1.5"
   }
 }

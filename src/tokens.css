@@ -1,0 +1,111 @@
+/*
+  Design tokens for the app shell (landing page and collaboration
+  surfaces keep their own scoped variables until their migrations).
+  Values match the previous hard-coded styles; dark values land in
+  the dark-mode phase by overriding these variables only.
+*/
+:root {
+  /* Color */
+  --color-bg-page: hsl(228 56% 98%);
+  --color-text: hsl(230 55% 15%);
+  --color-text-muted: hsl(225 12% 49%);
+  --color-surface: rgb(255 255 255 / 80%);
+  --color-surface-solid: #fff;
+  --color-surface-input: hsl(228 45% 99%);
+  --color-surface-hover: hsl(228 45% 98%);
+  --color-surface-muted: hsl(228 35% 95%);
+  --color-border: hsl(221 30% 89%);
+  --color-shadow: rgb(55 65 110 / 8%);
+  --color-purple: #5a45e5;
+  --color-brand: var(--color-purple);
+  --color-purple-foreground: #fff;
+  --color-brand-soft: hsl(248 75% 96%);
+  --color-brand-softer: hsl(248 75% 97%);
+  --color-danger: #a52e46;
+  --color-danger-bg: #fff2f5;
+  --color-danger-bg-soft: #fff0f3;
+  --color-danger-border: #f2bdc7;
+  --color-danger-strong: #b5354c;
+  --color-warning: #765f19;
+  --color-warning-bg: #fffaf0;
+  --color-warning-border: #eadcaa;
+  --color-warning-dot: #d5a92c;
+  --color-success: hsl(151 62% 32%);
+  --color-success-bg: hsl(148 55% 92%);
+  --color-priority-high: #c32e49;
+  --color-priority-medium: hsl(36 80% 34%);
+  --color-priority-medium-bg: hsl(40 92% 93%);
+  --color-priority-low: var(--color-success);
+  --color-priority-low-bg: var(--color-success-bg);
+
+  /* Spacing (adopted during component migration) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* Radius */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  /* Shadow */
+  --shadow-xs: 0 3px 9px rgb(31 36 68 / 8%);
+  --shadow-sm: 0 5px 16px rgb(36 42 76 / 4%);
+  --shadow-button: 0 8px 20px rgb(90 69 229 / 18%);
+  --shadow-dialog: 0 26px 80px rgb(27 31 58 / 25%);
+
+  /* Type */
+  --font-family-sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-size-2xs: 0.62rem;
+  --font-size-xs: 0.7rem;
+  --font-size-sm: 0.75rem;
+  --font-size-base: 0.78rem;
+  --font-size-lg: 0.86rem;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 650;
+  --font-weight-strong: 700;
+  --font-weight-bold: 750;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 150ms;
+  --duration-slow: 200ms;
+  --ease-standard: ease;
+  --motion-duration-enter: 220ms;
+  --motion-duration-panel: 260ms;
+  --motion-duration-exit: 120ms;
+  --motion-duration-move: 180ms;
+  --motion-duration-feedback: 120ms;
+  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --motion-distance-enter: 8px;
+  --motion-distance-panel: 18px;
+  --motion-scale-enter: 0.98;
+  --motion-stagger-step: 20ms;
+  --motion-stagger-cap: 80ms;
+  --motion-skeleton-cycle: 1200ms;
+  --motion-loading-delay: 100ms;
+
+  /* Z-index */
+  --z-raised: 1;
+  --z-raised-2: 2;
+  --z-dropdown: 30;
+  --z-popover: 31;
+  --z-dialog: 50;
+  --z-panel: 60;
+  --z-inspector: 70;
+  --z-nav: 80;
+  --z-modal: 90;
+  --z-search: 100;
+}
