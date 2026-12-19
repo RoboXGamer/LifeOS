@@ -7,6 +7,7 @@ import {
   until,
 } from "solid-js";
 import { nanoid } from "nanoid";
+import { useLocation } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { createMutation, createQuery, toError } from "../convex";
@@ -59,7 +60,10 @@ export default function Tags() {
   const renameMutation = createMutation(api.tags.rename);
   const removeMutation = createMutation(api.tags.remove);
   const createTagMutation = createMutation(api.tags.create);
-  const [selected, setSelected] = createSignal<string | null>(null);
+  const location = useLocation();
+  const [selected, setSelected] = createSignal<string | null>(() =>
+    typeof location.query.tag === "string" ? location.query.tag : null,
+  );
   const [editing, setEditing] = createSignal<string | null>(null);
   const [menuFor, setMenuFor] = createSignal<string | null>(null);
   const [name, setName] = createSignal("");

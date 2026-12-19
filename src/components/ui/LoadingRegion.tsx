@@ -2,7 +2,6 @@ import {
   Show,
   createEffect,
   createSignal,
-  onCleanup,
   type Element as SolidElement,
   type ParentProps,
 } from "solid-js";
@@ -35,7 +34,7 @@ export function LoadingRegion(
         () => setShowFallback(true),
         getMotionPolicy().loadingDelay * 1000,
       );
-      onCleanup(() => clearTimeout(timer));
+      return () => clearTimeout(timer);
     },
   );
   return (

@@ -1,6 +1,11 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { financialState, itemStatus, itemType } from "./lib/validators";
+import {
+  boardConfig,
+  financialState,
+  itemStatus,
+  itemType,
+} from "./lib/validators";
 
 export default defineSchema({
   waitlist: defineTable({
@@ -39,6 +44,7 @@ export default defineSchema({
     .index("by_ownerId_and_archived", ["ownerId", "archived"]),
 
   areas: defineTable({
+    board: v.optional(boardConfig),
     workspaceId: v.id("workspaces"),
     name: v.string(),
     icon: v.string(),
@@ -51,7 +57,22 @@ export default defineSchema({
     .index("by_workspaceId", ["workspaceId"])
     .index("by_workspaceId_and_archived", ["workspaceId", "archived"]),
 
+  itemRevisions: defineTable({
+    workspaceId: v.id("workspaces"),
+    itemId: v.id("items"),
+    at: v.number(),
+    title: v.string(),
+    description: v.optional(v.string()),
+    status: v.optional(itemStatus),
+    priority: v.optional(v.number()),
+    dueDate: v.optional(v.string()),
+    reason: v.string(),
+  })
+    .index("by_itemId", ["itemId"])
+    .index("by_workspaceId", ["workspaceId"]),
+
   items: defineTable({
+    boardLaneId: v.optional(v.string()),
     workspaceId: v.id("workspaces"),
     title: v.string(),
     areaId: v.union(v.id("areas"), v.null()),

@@ -1,4 +1,4 @@
-import { RetainedShow } from "../../components/ui";
+﻿import { RetainedShow } from "../../components/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
@@ -211,6 +211,7 @@ function WorkspaceTasks(props: {
   const markDone = createMutation(api.items.setTaskDone);
   const [scope, setScope] = createSignal<TaskScope>("open");
   const [board, setBoard] = createSignal(false);
+  const [dragged, setDragged] = createSignal<Id<"items"> | null>(null);
   const [creating, setCreating] = createSignal(false);
   const now = useClock();
   const today = () => workspaceDateKey(now(), props.team.timezone);
@@ -266,22 +267,60 @@ function WorkspaceTasks(props: {
       count: assignments.length,
     };
   };
+  // Shared status follows assignments. Only offer moves caused by my own part.
+  const destination = (item: ItemView) => {
+    if (operations.pending() || item.status === "Done") return;
+    const info = taskInfo(item);
+    if (mine(item))
+      return info.done + 1 === info.count ? "Done" : "In Progress";
+    if (
+      info.done === 1 &&
+      byTask()
+        .get(item._id)
+        ?.some((row) => row.profileId === props.team.me && row.state === "done")
+    )
+      return "Todo";
+  };
+  const dropTarget = () => {
+    const item = tasks().find((task) => task._id === dragged());
+    return item && destination(item);
+  };
+  const move = (item: ItemView, target: string) => {
+    if (destination(item) !== target) return;
+    const done = target !== "Todo";
+    void operations.run(
+      () => markDone({ itemId: item._id, done }),
+      done ? "Your part is complete" : "Your part is reopened",
+    );
+  };
   return (
     <section class="space-surface space-tasks">
       <header class="space-section-head">
         <div>
           <h3>Tasks</h3>
-          <p>See what needs doing and who’s on it.</p>
+          <Show when={board()}>
+            <p>Columns reflect how many people have finished their part.</p>
+          </Show>
         </div>
         <div class="collab-actions">
-          <button
-            type="button"
-            aria-pressed={board() ? "true" : "false"}
-            onClick={() => setBoard(!board())}
-          >
-            <Icon name={board() ? "list" : "grid"} size={16} />{" "}
-            {board() ? "List view" : "Board view"}
-          </button>
+          <div class="task-view-switch" role="group" aria-label="Task view">
+            <button
+              type="button"
+              aria-label="List view"
+              aria-pressed={board() ? "false" : "true"}
+              onClick={() => setBoard(false)}
+            >
+              <Icon name="list" size={16} /> List
+            </button>
+            <button
+              type="button"
+              aria-label="Board view"
+              aria-pressed={board() ? "true" : "false"}
+              onClick={() => setBoard(true)}
+            >
+              <Icon name="grid" size={16} /> Board
+            </button>
+          </div>
           <button
             class="primary-action"
             type="button"
@@ -292,7 +331,7 @@ function WorkspaceTasks(props: {
         </div>
       </header>
       <Feedback operations={operations} />
-      <Show when={tasks().length > 0 || board()}>
+      <Show when={tasks().length > 0 && !board()}>
         <div class="space-segments" aria-label="Filter tasks">
           <For each={filters}>
             {(filter) => (
@@ -486,7 +525,19 @@ function WorkspaceTasks(props: {
             ]}
           >
             {(column) => (
-              <section>
+              <section
+                data-status={column.status}
+                class={{ "can-drop": dropTarget() === column.status }}
+                onDragOver={(event) => {
+                  if (dropTarget() === column.status) event.preventDefault();
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const item = tasks().find((task) => task._id === dragged());
+                  setDragged(null);
+                  if (item) move(item, column.status);
+                }}
+              >
                 <h4>
                   {column.title}{" "}
                   <span class="space-count">
@@ -505,14 +556,60 @@ function WorkspaceTasks(props: {
                   fallback={<p>No tasks</p>}
                 >
                   {(item) => (
-                    <button
+                    <article
                       data-motion-key={item()._id}
-                      type="button"
-                      onClick={() => panel.openItem(item()._id)}
+                      class="space-board-task"
+                      aria-current={
+                        panel.search().item === item()._id ? "true" : undefined
+                      }
+                      draggable={
+                        destination(item()) &&
+                        destination(item()) !== column.status
+                          ? "true"
+                          : "false"
+                      }
+                      onDragStart={(event) => {
+                        event.dataTransfer?.setData("text/plain", item()._id);
+                        setDragged(item()._id);
+                      }}
+                      onDragEnd={() => setDragged(null)}
+                      data-lifted={dragged() === item()._id}
                     >
-                      {item().title}
-                      <Icon name="chevronRight" size={15} />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => panel.openItem(item()._id)}
+                      >
+                        {item().title}
+                        <Show when={item().dueDate}>
+                          {(date) => <time datetime={date()}>{date()}</time>}
+                        </Show>
+                        <For each={item().tags.slice(0, 2)}>
+                          {(tag) => <small>#{tag}</small>}
+                        </For>
+                      </button>
+                      <Show when={destination(item())}>
+                        {(target) => (
+                          <select
+                            aria-label={`Move ${item().title}`}
+                            onChange={(event) => {
+                              const value = event.currentTarget.value;
+                              event.currentTarget.selectedIndex = 0;
+                              if (value) move(item(), value);
+                            }}
+                          >
+                            <option value="">
+                              {target() === column.status ? "My part" : "Move"}
+                            </option>
+                            <option value={target()}>
+                              {target() === "Todo"
+                                ? "Reopen my part"
+                                : "Complete my part"}{" "}
+                              · {target()}
+                            </option>
+                          </select>
+                        )}
+                      </Show>
+                    </article>
                   )}
                 </For>
               </section>

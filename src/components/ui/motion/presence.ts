@@ -1,5 +1,6 @@
 ﻿import {
   createEffect,
+  createMemo,
   createSignal,
   onSettled,
   untrack,
@@ -82,15 +83,11 @@ export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
 export function createRetained<T>(
   value: Accessor<T | null | undefined | false>,
 ) {
-  const [retained, setRetained] = createSignal<T | undefined>(
-    () => untrack(value) || undefined,
+  const payload = createMemo(value);
+  const open = createMemo(() => !!payload());
+  const presence = createPresence(open);
+  const retained = createMemo<T | undefined>(
+    (previous) => payload() || (presence.present() ? previous : undefined),
   );
-  const presence = createPresence(() => !!value());
-  createEffect(value, (next) => {
-    if (next) setRetained(() => next);
-  });
-  createEffect(presence.present, (shown) => {
-    if (!shown) setRetained(undefined);
-  });
-  return { value: retained, present: presence.present, open: () => !!value() };
+  return { value: retained, present: presence.present, open };
 }

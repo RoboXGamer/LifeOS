@@ -39,6 +39,12 @@ export function ItemTableRow(props: {
   return (
     <div
       data-motion-key={items.key(props.item)}
+      data-drag-item={props.item._id}
+      draggable={
+        props.item.parentId || props.item._id.startsWith("temp-")
+          ? "false"
+          : "true"
+      }
       class={["area-table-row", { "is-child": !!props.isChild }]}
       role="button"
       tabindex={0}

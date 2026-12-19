@@ -27,6 +27,7 @@ export type ItemView = Omit<Doc<"items">, "type" | "financialState"> & {
 };
 
 export interface ItemInput {
+  boardLaneId?: string;
   title: string;
   areaId: Id<"areas"> | null;
   type: ItemType | null;
@@ -77,6 +78,7 @@ function optimisticItem(
   const now = Date.now();
   return {
     _id: `temp-${nanoid()}` as Id<"items">,
+    boardLaneId: input.boardLaneId,
     _creationTime: now,
     workspaceId,
     title: input.title.trim(),

@@ -141,6 +141,11 @@ export const deletedWorkspace = internalMutation({
             q.eq("workspaceId", workspaceId),
           )
           .take(batch),
+      () =>
+        ctx.db
+          .query("itemRevisions")
+          .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+          .take(batch),
     ];
     const rows = await tables[stage]?.();
     if (!rows) return;
@@ -169,7 +174,11 @@ export const deletedItems = internalMutation({
     const next = itemIds.slice(10);
     for (const itemId of itemIds.slice(0, 10)) {
       if (await ctx.db.get("items", itemId)) continue;
-      const [comments, assignments, shares] = await Promise.all([
+      const [comments, assignments, shares, revisions] = await Promise.all([
+        ctx.db
+          .query("itemRevisions")
+          .withIndex("by_itemId", (q) => q.eq("itemId", itemId))
+          .take(25),
         ctx.db
           .query("workspaceComments")
           .withIndex("by_itemId_and_createdAt", (q) => q.eq("itemId", itemId))
@@ -183,9 +192,13 @@ export const deletedItems = internalMutation({
           .withIndex("by_sourceItemId", (q) => q.eq("sourceItemId", itemId))
           .take(25),
       ]);
-      for (const row of [...comments, ...assignments, ...shares])
+      for (const row of [...comments, ...assignments, ...shares, ...revisions])
         await ctx.db.delete(row._id);
-      if ([comments, assignments, shares].some((rows) => rows.length === 25))
+      if (
+        [comments, assignments, shares, revisions].some(
+          (rows) => rows.length === 25,
+        )
+      )
         next.push(itemId);
     }
     if (next.length)

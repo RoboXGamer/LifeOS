@@ -14,6 +14,7 @@ import { WorkspaceProvider } from "./features/workspaces/context";
 import { WorkspaceMenu } from "./features/workspaces/WorkspaceMenu";
 import { ItemProvider } from "./features/items/context";
 import { InboxPanel } from "./features/items/InboxPanel";
+import { useItemDrop } from "./features/items/ItemDrop";
 import { ItemInspector } from "./features/items/ItemInspector";
 import { SearchPanel } from "./features/items/SearchPanel";
 import { useItemPanelRoute } from "./features/items/routing";
@@ -57,6 +58,7 @@ function App(props: RouteSectionProps) {
 }
 
 function AppShell(props: ParentProps) {
+  const drag = useItemDrop();
   const desktopMedia = window.matchMedia("(min-width: 681px)");
   const [desktopShell, setDesktopShell] = createSignal(desktopMedia.matches);
   const desktopInboxOpen =
@@ -149,17 +151,23 @@ function AppShell(props: ParentProps) {
     <>
       <div
         id="app"
+        onDragStart={drag.start}
+        onDragOver={drag.over}
+        onDragEnd={drag.clear}
+        onDrop={drag.drop}
         class={{
           "inbox-open": inboxPresence.present(),
           "inspector-open": inspectorPresent(),
         }}
       >
+        <drag.Targets />
         <aside class="sidebar">
           <span />
           <nav class="nav-items">
             <button
               class={["nav-button", { active: inboxOpen() }]}
               aria-label="Inbox"
+              data-drop-area="inbox"
               aria-expanded={inboxOpen() ? "true" : "false"}
               title="Inbox"
               onClick={toggleInboxPanel}
@@ -188,6 +196,7 @@ function AppShell(props: ParentProps) {
             inboxHost = el;
             inboxPresence.ref(el);
           }}
+          data-drop-area="inbox"
           class={["inbox-host", { open: inboxPresence.present() }]}
           inert={!inboxOpen()}
         >

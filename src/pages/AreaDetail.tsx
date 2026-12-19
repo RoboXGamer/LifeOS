@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+﻿import { createSignal, For, Show } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Id } from "../../convex/_generated/dataModel";
 import { api } from "../../convex/_generated/api";
@@ -10,6 +10,9 @@ import { ItemTableHeader, ItemTableRow } from "../features/items/ItemTable";
 import { useItemPanelRoute } from "../features/items/routing";
 import { AreaEditor, type AreaInput } from "./Areas";
 import "./AreaDetail.css";
+import { AreaBoard, preference } from "./AreaBoard";
+import { matchesItem } from "../features/items/board";
+import { useWorkspaces } from "../features/workspaces/context";
 
 const types: Array<ItemType | "All"> = [
   "All",
@@ -31,6 +34,10 @@ export default function AreaDetail() {
   const [error, setError] = createSignal<string | null>(null);
   const updateAreaMutation = createMutation(api.areas.update);
   const areaId = () => params.areaId as Id<"areas">;
+  const workspace = useWorkspaces();
+  const personal = () => workspace.activeWorkspace()?.shared === false;
+  const [layout, setLayout] = preference(areaId, "layout", ["list", "board"]);
+  const board = () => personal() && layout() === "board";
   const area = () => items.areas().find((entry) => entry._id === areaId());
   const allAreaItems = () =>
     items.activeItems.filter((item) => item.areaId === areaId());
@@ -42,12 +49,7 @@ export default function AreaDetail() {
       const matchesType =
         type() === "All" || family.some((entry) => entry.type === type());
       const matchesSearch =
-        !query ||
-        family.some((entry) =>
-          `${entry.title} ${entry.description ?? ""} ${entry.type ?? ""} ${entry.tags.join(" ")}`
-            .toLowerCase()
-            .includes(query),
-        );
+        !query || family.some((entry) => matchesItem(entry, query));
       return matchesType && matchesSearch;
     });
   };
@@ -147,66 +149,102 @@ export default function AreaDetail() {
                   onInput={(event) => setSearch(event.currentTarget.value)}
                 />
               </label>
-              <div class="area-type-tabs">
-                <For each={types}>
-                  {(value) => (
-                    <button
-                      class={{ active: type() === value }}
-                      onClick={() => setType(value)}
-                    >
-                      {value}
-                    </button>
-                  )}
-                </For>
-              </div>
+              <Show when={personal()}>
+                <div
+                  class="area-type-tabs"
+                  role="group"
+                  aria-label="Area layout"
+                >
+                  <button
+                    class={{ active: !board() }}
+                    aria-pressed={board() ? "false" : "true"}
+                    onClick={() => setLayout("list")}
+                  >
+                    List
+                  </button>
+                  <button
+                    class={{ active: board() }}
+                    aria-pressed={board() ? "true" : "false"}
+                    onClick={() => setLayout("board")}
+                  >
+                    Task board
+                  </button>
+                </div>
+              </Show>
+              <Show when={!board()}>
+                <div class="area-type-tabs">
+                  <For each={types}>
+                    {(value) => (
+                      <button
+                        class={{ active: type() === value }}
+                        onClick={() => setType(value)}
+                      >
+                        {value}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
             </div>
 
-            <ItemTableHeader />
             <Show
-              when={topLevelItems().length > 0}
+              when={!board()}
               fallback={
-                <AreaEmpty
-                  filtered={!!search() || type() !== "All"}
-                  onCreate={() => panel.createItem({ area: areaId() })}
+                <AreaBoard
+                  areaId={areaId()}
+                  rows={allAreaItems()}
+                  query={search()}
+                  clearQuery={() => setSearch("")}
                 />
               }
             >
-              <div class="area-product-list">
-                <For each={topLevelItems()} keyed={items.key}>
-                  {(item) => {
-                    const children = () => items.childrenOf(item()._id);
-                    return (
-                      <section
-                        data-motion-key={items.key(item())}
-                        class="area-family"
-                      >
-                        <ItemTableRow
-                          item={item()}
-                          childCount={children().length}
-                          expanded={expanded().has(item()._id)}
-                          onToggleExpanded={() => toggleExpanded(item()._id)}
-                          onOpen={open}
-                          onToggleTask={toggleTask}
-                        />
-                        <Show when={expanded().has(item()._id)}>
-                          <div class="area-children">
-                            <For each={children()} keyed={items.key}>
-                              {(child) => (
-                                <ItemTableRow
-                                  item={child()}
-                                  isChild
-                                  onOpen={open}
-                                  onToggleTask={toggleTask}
-                                />
-                              )}
-                            </For>
-                          </div>
-                        </Show>
-                      </section>
-                    );
-                  }}
-                </For>
-              </div>
+              <ItemTableHeader />
+              <Show
+                when={topLevelItems().length > 0}
+                fallback={
+                  <AreaEmpty
+                    filtered={!!search() || type() !== "All"}
+                    onCreate={() => panel.createItem({ area: areaId() })}
+                  />
+                }
+              >
+                <div class="area-product-list">
+                  <For each={topLevelItems()} keyed={items.key}>
+                    {(item) => {
+                      const children = () => items.childrenOf(item()._id);
+                      return (
+                        <section
+                          data-motion-key={items.key(item())}
+                          class="area-family"
+                        >
+                          <ItemTableRow
+                            item={item()}
+                            childCount={children().length}
+                            expanded={expanded().has(item()._id)}
+                            onToggleExpanded={() => toggleExpanded(item()._id)}
+                            onOpen={open}
+                            onToggleTask={toggleTask}
+                          />
+                          <Show when={expanded().has(item()._id)}>
+                            <div class="area-children">
+                              <For each={children()} keyed={items.key}>
+                                {(child) => (
+                                  <ItemTableRow
+                                    item={child()}
+                                    isChild
+                                    onOpen={open}
+                                    onToggleTask={toggleTask}
+                                  />
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+                        </section>
+                      );
+                    }}
+                  </For>
+                </div>
+              </Show>
             </Show>
           </>
         )}

@@ -19,6 +19,7 @@ import type * as http from "../http.js";
 import type * as items from "../items.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_automationEvents from "../lib/automationEvents.js";
+import type * as lib_board from "../lib/board.js";
 import type * as lib_collaboration from "../lib/collaboration.js";
 import type * as lib_recurrence from "../lib/recurrence.js";
 import type * as lib_validation from "../lib/validation.js";
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   items: typeof items;
   "lib/auth": typeof lib_auth;
   "lib/automationEvents": typeof lib_automationEvents;
+  "lib/board": typeof lib_board;
   "lib/collaboration": typeof lib_collaboration;
   "lib/recurrence": typeof lib_recurrence;
   "lib/validation": typeof lib_validation;

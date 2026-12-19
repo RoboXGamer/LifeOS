@@ -4,7 +4,6 @@ import {
   Loading,
   Show,
   action,
-  createEffect,
   createOptimisticStore,
   createSignal,
   untrack,
@@ -25,8 +24,6 @@ import {
 } from "../components/ui";
 import { createMutation, createQuery, toError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
-import { useItems, type ItemInput } from "../features/items/context";
-import { useItemPanelRoute } from "../features/items/routing";
 import "./Areas.css";
 
 const areaIcons: IconName[] = [
@@ -63,8 +60,6 @@ import { createIdentity } from "../features/optimisticIdentity";
 
 export default function Areas() {
   const workspaces = useWorkspaces();
-  const items = useItems();
-  const panel = useItemPanelRoute();
   const [view, setView] = createSignal<"grid" | "list">("grid");
   const [error, setError] = createSignal<string | null>(null);
 
@@ -150,28 +145,6 @@ export default function Areas() {
   const inlineCreate = createInlineCreate(async (name) =>
     createArea({ name, icon: "folder", color: areaColors[0] }),
   );
-  const moveInboxItem = (itemId: string, areaId: Id<"areas">) => {
-    const item = items.itemById(itemId);
-    if (!item || item.areaId !== null) return;
-    if (!item.type) {
-      panel.update({ item: item._id, mode: "edit", area: areaId });
-      return;
-    }
-    const input: ItemInput = {
-      title: item.title,
-      areaId,
-      type: item.type,
-      status: item.status ?? null,
-      priority: item.priority ?? null,
-      dueDate: item.dueDate ?? null,
-      amount: item.amount ?? null,
-      financialState: item.financialState ?? null,
-      description: item.description ?? null,
-      parentId: item.parentId,
-      tags: item.tags,
-    };
-    void items.updateItem(item._id, input);
-  };
 
   return (
     <section class="areas-page">
@@ -224,25 +197,7 @@ export default function Areas() {
                     class="area-item"
                     data-motion-key={identity.key(area())}
                     style={{ "--_deco-color": area().color }}
-                    onDragOver={(event) => {
-                      if (
-                        event.dataTransfer?.types.includes(
-                          "application/x-lifeos-item",
-                        )
-                      ) {
-                        event.preventDefault();
-                        if (event.dataTransfer)
-                          event.dataTransfer.dropEffect = "move";
-                      }
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      const itemId = event.dataTransfer?.getData(
-                        "application/x-lifeos-item",
-                      );
-                      if (itemId && !area()._id.startsWith("temp-"))
-                        moveInboxItem(itemId, area()._id);
-                    }}
+                    data-drop-area={area()._id}
                   >
                     <a
                       class="area-card-link"
@@ -341,21 +296,17 @@ export function AreaEditor(props: {
   onClose: () => void;
   onSave: (input: AreaInput) => void;
 }) {
-  const initialArea = untrack(() => props.area);
-  const [name, setName] = createSignal(initialArea?.name ?? "");
-  const [icon, setIcon] = createSignal<IconName>(
-    (initialArea?.icon as IconName) ?? "folder",
+  // Read the saved values only on open so subscription updates preserve edits.
+  const [name, setName] = createSignal<string>((previous = "") =>
+    props.open ? untrack(() => props.area?.name ?? "") : previous,
   );
-  const [color, setColor] = createSignal(initialArea?.color ?? areaColors[0]);
-  createEffect(
-    () => props.open,
-    (open) => {
-      if (!open) return;
-      const current = untrack(() => props.area);
-      setName(current?.name ?? "");
-      setIcon((current?.icon as IconName) ?? "folder");
-      setColor(current?.color ?? areaColors[0]);
-    },
+  const [icon, setIcon] = createSignal<IconName>((previous = "folder") =>
+    props.open
+      ? untrack(() => (props.area?.icon as IconName) ?? "folder")
+      : previous,
+  );
+  const [color, setColor] = createSignal<string>((previous = areaColors[0]) =>
+    props.open ? untrack(() => props.area?.color ?? areaColors[0]) : previous,
   );
   const submit = (event: SubmitEvent) => {
     event.preventDefault();

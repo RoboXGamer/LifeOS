@@ -17,6 +17,7 @@ const Collaboration = lazy(() => import("./pages/Collaboration"));
 export type ItemPanelMode = "view" | "edit" | "create" | "archived";
 
 export interface AppRouteSearch {
+  tag?: string;
   item?: string;
   mode?: ItemPanelMode;
   parent?: string;

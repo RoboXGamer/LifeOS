@@ -1,0 +1,62 @@
+﻿.note-preview {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-text);
+}
+.note-preview :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.note-preview :is(h1, h2, h3, h4, p, blockquote, pre, ul, ol) {
+  margin-block: 0.5em;
+}
+.note-preview p {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  white-space: normal;
+}
+.note-preview blockquote {
+  border-inline-start: 3px solid var(--color-brand);
+  padding-inline-start: 12px;
+}
+.note-preview pre,
+.note-preview table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+}
+.note-preview a {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+.note-preview button {
+  color: var(--color-brand);
+  background: transparent;
+  border: 0;
+  font: inherit;
+}
+.note-preview [role="checkbox"] {
+  font-size: 18px;
+}
+.note-code {
+  background: var(--color-surface-muted);
+  border-radius: 8px;
+  padding: 10px;
+}
+.note-code header {
+  display: flex;
+  justify-content: space-between;
+}
+.note-draft summary {
+  cursor: pointer;
+  color: var(--color-brand);
+  font-size: 13px;
+}
+.ui-field textarea.ui-textarea {
+  field-sizing: content;
+  min-height: 110px;
+  max-height: 40vh;
+  overflow-y: auto;
+}

@@ -1,6 +1,7 @@
 import {
   For,
   Loading,
+  lazy,
   Show,
   createEffect,
   createSignal,
@@ -42,6 +43,9 @@ import { ItemFiles } from "../collaboration/TeamTools";
 import { ScheduleItemDialog } from "../collaboration/WorkspaceCalendar";
 import "../../pages/Collaboration.css";
 import "./ItemInspector.css";
+import { itemInput } from "./board";
+import { ItemHistory } from "./ItemHistory";
+const NotePreview = lazy(() => import("./NotePreview"));
 
 import {
   createPresence,
@@ -589,10 +593,40 @@ function ItemForm(props: {
             maxlength="5000"
             placeholder="Add context, notes, or the next useful detail."
             value={description()}
+            onKeyDown={(event) => {
+              if (
+                !(event.ctrlKey || event.metaKey) ||
+                event.altKey ||
+                !["b", "i"].includes(event.key.toLowerCase())
+              )
+                return;
+              event.preventDefault();
+              const input = event.currentTarget;
+              const mark = event.key.toLowerCase() === "b" ? "**" : "*";
+              const start = input.selectionStart,
+                end = input.selectionEnd;
+              if (input.value.length + mark.length * 2 > input.maxLength)
+                return;
+              input.setRangeText(
+                mark + input.value.slice(start, end) + mark,
+                start,
+                end,
+              );
+              input.setSelectionRange(start + mark.length, end + mark.length);
+              setDescription(input.value);
+            }}
             onInput={(event) => setDescription(event.currentTarget.value)}
           />
         </Field>
 
+        <Show when={description().trim()}>
+          <details class="note-draft">
+            <summary>Markdown preview</summary>
+            <Loading fallback={<p>Loading preview…</p>}>
+              <NotePreview text={description()} change={setDescription} />
+            </Loading>
+          </details>
+        </Show>
         <footer>
           <Button variant="secondary" type="button" onClick={props.onClose}>
             Cancel
@@ -625,6 +659,19 @@ function ItemViewPanel(props: {
     workspace.activeWorkspace()?.shared &&
     workspace.activeWorkspace()?.id === item().workspaceId;
   const [privateNotes, setPrivateNotes] = createSignal(false);
+  const [copyState, setCopyState] = createSignal<{
+    id: string;
+    label: string;
+  }>();
+  const copyId = async () => {
+    const id = item()._id;
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopyState({ id, label: "Copied" });
+    } catch {
+      setCopyState({ id, label: "Select ID to copy" });
+    }
+  };
   const area = () => items.areas().find((entry) => entry._id === item().areaId);
   const children = () => {
     const source = item().archived ? items.archivedItems : items.activeItems;
@@ -721,8 +768,30 @@ function ItemViewPanel(props: {
               {item().amount?.toLocaleString()}
             </ItemProperty>
           </Show>
+          <ItemProperty icon="calendar" label="Created">
+            {new Date(item().createdAt).toLocaleString()}
+          </ItemProperty>
+          <Show when={item().completedAt}>
+            {(timestamp) => (
+              <ItemProperty icon="checkSquare" label="Completed">
+                {new Date(timestamp()).toLocaleString()}
+              </ItemProperty>
+            )}
+          </Show>
         </div>
+        <Show when={!item()._id.startsWith("temp-")}>
+          <details class="item-id">
+            <summary>Item ID</summary>
+            <code>{item()._id}</code>
+            <button type="button" class="space-item-edit" onClick={copyId}>
+              {copyState()?.id === item()._id ? copyState()?.label : "Copy ID"}
+            </button>
+          </details>
+        </Show>
 
+        <Show when={!shared() && !item()._id.startsWith("temp-")}>
+          <ItemHistory item={item()} />
+        </Show>
         <Show when={item().tags.length > 0}>
           <div class="item-tag-list">
             <For each={item().tags}>{(tag) => <span>#{tag}</span>}</For>
@@ -732,7 +801,20 @@ function ItemViewPanel(props: {
         <Show when={item().description}>
           <section class="item-description">
             <span>Description</span>
-            <p>{item().description}</p>
+            <Loading fallback={<p>{item().description}</p>}>
+              <NotePreview
+                text={item().description ?? ""}
+                change={
+                  item().archived
+                    ? undefined
+                    : (text) =>
+                        void items.updateItem(item()._id, {
+                          ...itemInput(item()),
+                          description: text,
+                        })
+                }
+              />
+            </Loading>
           </section>
         </Show>
         <Show when={item().referenceUrl}>

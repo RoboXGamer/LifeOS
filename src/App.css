@@ -141,6 +141,23 @@ body {
 
   .main {
     grid-column: 3;
+    margin: 8px 8px 8px 0;
+    border-radius: 14px;
+    background: var(--color-surface-solid);
+    box-shadow: 0 1px 4px rgb(42 33 104 / 12%), 0 0 0 1px rgb(42 33 104 / 6%);
+  }
+
+  #app {
+    background: linear-gradient(145deg, #e8e5ff, #f1f3ff 70%, #e5e1ff);
+  }
+
+  .sidebar {
+    border-right: 0;
+  }
+
+  .inbox-host.open {
+    margin: 8px 8px 8px 0;
+    border-radius: 14px;
   }
 }
 
@@ -216,4 +233,30 @@ body {
     width: 38px !important;
     height: 38px !important;
   }
+}
+
+.item-destinations {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  z-index: 100;
+  width: min(260px, 85%);
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--color-surface-solid);
+  box-shadow: 0 8px 32px rgb(27 24 73 / 20%);
+}
+.item-destinations [data-drop-area] {
+  padding: 12px;
+  margin-top: 6px;
+  border-radius: 9px;
+  background: var(--color-surface-muted);
+  overflow-wrap: anywhere;
+}
+#app .item-drop-active {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+  background: var(--color-brand-soft);
+  box-shadow: 0 4px 16px var(--color-shadow);
 }

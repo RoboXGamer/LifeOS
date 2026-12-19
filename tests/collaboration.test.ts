@@ -776,3 +776,87 @@ describe("Workspace collaboration", () => {
     );
   });
 });
+
+test("personal lanes preserve task order, ownership and completion on removal", async () => {
+  const { owner, outsider, privateId, sharedId } = await fixture();
+  const createArea = (workspaceId: Id<"workspaces">) =>
+    owner.mutation(api.areas.create, {
+      workspaceId,
+      name: "Work",
+      color: "#5240ab",
+      icon: "folder",
+    });
+  const areaId = await createArea(privateId);
+  const base = ["Todo", "In Progress", "Done"].map((status) => ({
+    id: status,
+    name: status,
+    status: status as "Todo" | "In Progress" | "Done",
+  }));
+  const lane = {
+    id: "lane-review123",
+    name: "Review",
+    status: "In Progress" as const,
+  };
+  const setup = { areaId, revision: 0, lanes: [...base, lane] };
+  await expect(
+    outsider.mutation(api.areas.configureBoard, setup),
+  ).rejects.toThrow();
+  await expect(
+    owner.mutation(api.areas.configureBoard, {
+      ...setup,
+      areaId: await createArea(sharedId),
+    }),
+  ).rejects.toThrow();
+  await owner.mutation(api.areas.configureBoard, setup);
+  const one = await owner.mutation(api.items.create, {
+    ...task(privateId, "One"),
+    areaId,
+    boardLaneId: lane.id,
+    status: lane.status,
+  });
+  const two = await owner.mutation(api.items.create, {
+    ...task(privateId, "Two"),
+    areaId,
+  });
+  const rows = () => owner.query(api.items.list, { workspaceId: privateId });
+  const move = {
+    areaId,
+    itemId: two,
+    laneId: lane.id,
+    before: one,
+    revision: 1,
+    expectedUpdatedAt: (await rows()).find((row) => row._id === two)!.updatedAt,
+  };
+  await expect(
+    outsider.mutation(api.items.moveOnBoard, move),
+  ).rejects.toThrow();
+  await owner.mutation(api.items.moveOnBoard, move);
+  await expect(
+    outsider.query(api.items.history, { itemId: two }),
+  ).rejects.toThrow();
+  expect(await owner.query(api.items.history, { itemId: two })).toMatchObject([
+    { title: "Two", status: "Todo", reason: "Moved to Review" },
+  ]);
+  await expect(owner.mutation(api.items.moveOnBoard, move)).rejects.toThrow();
+  const board = async () =>
+    (await owner.query(api.areas.get, { areaId }))!.board!;
+  expect((await board()).order).toEqual([two, one]);
+  await owner.mutation(api.items.moveOnBoard, {
+    ...move,
+    revision: 2,
+    itemId: one,
+    before: two,
+    expectedUpdatedAt: (await rows()).find((row) => row._id === one)!.updatedAt,
+  });
+  expect((await board()).order).toEqual([one, two]);
+  await owner.mutation(api.areas.configureBoard, {
+    areaId,
+    lanes: base,
+    revision: 3,
+  });
+  expect(
+    (await rows()).every(
+      (row) => !row.boardLaneId && row.status === "In Progress",
+    ),
+  ).toBe(true);
+});

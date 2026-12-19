@@ -14,6 +14,17 @@ export const itemStatus = v.union(
   v.literal("Done"),
 );
 
+export const boardLane = v.object({
+  id: v.string(),
+  name: v.string(),
+  status: itemStatus,
+});
+export const boardConfig = v.object({
+  lanes: v.array(boardLane),
+  order: v.array(v.id("items")),
+  revision: v.number(),
+});
+
 export const financialState = v.union(
   v.literal("Planned"),
   v.literal("Spent"),
@@ -50,6 +61,7 @@ export const workspaceDoc = v.object({
 });
 
 export const areaDoc = v.object({
+  board: v.optional(boardConfig),
   _id: v.id("areas"),
   _creationTime: v.number(),
   workspaceId: v.id("workspaces"),
@@ -63,6 +75,7 @@ export const areaDoc = v.object({
 });
 
 export const itemDoc = v.object({
+  boardLaneId: v.optional(v.string()),
   _id: v.id("items"),
   _creationTime: v.number(),
   workspaceId: v.id("workspaces"),

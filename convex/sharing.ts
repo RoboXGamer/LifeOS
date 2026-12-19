@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   mutation,
@@ -327,6 +328,9 @@ export const apply = mutation({
         for (const share of shares)
           await ctx.db.delete("itemShares", share._id);
         await ctx.db.delete("items", item._id);
+        await ctx.scheduler.runAfter(0, internal.maintenance.deletedItems, {
+          itemIds: [item._id],
+        });
       }
     }
     await recordActivity(

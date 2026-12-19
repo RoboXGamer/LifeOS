@@ -5,7 +5,7 @@ import {
   Loading,
   createMemo,
   createSignal,
-  onCleanup,
+  onSettled,
 } from "solid-js";
 import { api } from "../../convex/_generated/api";
 import { createQuery } from "../convex";
@@ -42,8 +42,10 @@ export default function Agenda() {
     items = useItems(),
     panel = useItemPanelRoute();
   const [today, setToday] = createSignal(localDateKey());
-  const timer = setInterval(() => setToday(localDateKey()), 30000);
-  onCleanup(() => clearInterval(timer));
+  onSettled(() => {
+    const timer = setInterval(() => setToday(localDateKey()), 30000);
+    return () => clearInterval(timer);
+  });
   const [picked, pick] = createSignal<string>();
   const selected = () =>
     week().includes(picked() ?? "") ? picked()! : today();
@@ -101,6 +103,10 @@ export default function Agenda() {
     return (
       <article
         data-motion-key={items.key(row())}
+        data-drag-item={row()._id}
+        draggable={
+          row().parentId || row()._id.startsWith("temp-") ? "false" : "true"
+        }
         data-type={row().type}
         class={["ag-card", { late: props.late, done: row().status === "Done" }]}
       >

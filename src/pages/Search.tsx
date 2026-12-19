@@ -5,6 +5,7 @@ import { Icon } from "../Icon";
 import { EmptyState } from "../components/ui";
 import { createQuery } from "../convex";
 import { ItemRow } from "../features/items/ItemRow";
+import { matchesItem } from "../features/items/board";
 import {
   useItems,
   type ItemType,
@@ -44,10 +45,7 @@ export default function Search() {
       const area =
         items.areas().find((entry) => entry._id === item.areaId)?.name ??
         "Inbox";
-      const matchesText =
-        `${item.title} ${item.description ?? ""} ${item.type ?? ""} ${item.tags.join(" ")} ${area}`
-          .toLowerCase()
-          .includes(term);
+      const matchesText = matchesItem(item, term, area);
       return matchesText && (type() === "All" || item.type === type());
     });
     const combined = new Map<string, ItemView>();

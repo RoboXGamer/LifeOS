@@ -6,6 +6,7 @@ import {
   requireProfile,
   requireWorkspaceAccess,
   requireWorkspaceOwner,
+  requireAreaOwner,
 } from "./lib/auth";
 import {
   cleanColor,
@@ -13,7 +14,83 @@ import {
   cleanIcon,
   cleanName,
 } from "./lib/validation";
-import { areaDoc } from "./lib/validators";
+import { areaDoc, boardLane } from "./lib/validators";
+import { defaults } from "./lib/board";
+
+export const configureBoard = mutation({
+  args: {
+    areaId: v.id("areas"),
+    revision: v.number(),
+    lanes: v.array(boardLane),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { area, workspace } = await requireAreaOwner(ctx, args.areaId);
+    if (area.archived || workspace.archived || workspace.shared)
+      throw new Error("Choose an active personal Area.");
+    if ((area.board?.revision ?? 0) !== args.revision)
+      throw new Error("Board changed. Reopen lane settings.");
+    const lanes = args.lanes.map((l) => ({
+      ...l,
+      name: cleanName(l.name, "Lane name"),
+    }));
+    if (
+      lanes.length > 24 ||
+      lanes.some(
+        (lane, index) =>
+          lane.id === "lane-backlog1" &&
+          (index !== 0 || lane.status !== "Todo"),
+      ) ||
+      new Set(lanes.map((l) => l.id)).size !== lanes.length ||
+      new Set(lanes.map((l) => l.name.toLowerCase())).size !== lanes.length ||
+      defaults.some(
+        (d) => !lanes.some((l) => l.id === d.id && l.status === d.status),
+      ) ||
+      lanes.some(
+        (l) =>
+          !defaults.some((d) => d.id === l.id) &&
+          !/^lane-[\w-]{8,50}$/.test(l.id),
+      )
+    )
+      throw new Error(
+        "Keep all three default lanes and use unique names (24 lanes maximum).",
+      );
+    const changed = (area.board?.lanes ?? []).filter(
+      (old) => !lanes.some((l) => l.id === old.id && l.status === old.status),
+    );
+    if (changed.length) {
+      const tasks = await ctx.db
+        .query("items")
+        .withIndex("by_workspaceId_and_areaId", (q) =>
+          q.eq("workspaceId", workspace._id).eq("areaId", area._id),
+        )
+        .collect();
+      for (const item of tasks) {
+        if (
+          !item.boardLaneId ||
+          !changed.some((l) => l.id === item.boardLaneId)
+        )
+          continue;
+        if (lanes.some((l) => l.id === item.boardLaneId))
+          throw new Error(
+            "Move tasks out before changing what a lane counts as.",
+          );
+        await ctx.db.patch("items", item._id, {
+          boardLaneId: undefined,
+          updatedAt: Date.now(),
+        });
+      }
+    }
+    await ctx.db.patch("areas", area._id, {
+      board: {
+        lanes,
+        order: area.board?.order ?? [],
+        revision: args.revision + 1,
+      },
+    });
+    return null;
+  },
+});
 
 const areaFields = {
   name: v.string(),

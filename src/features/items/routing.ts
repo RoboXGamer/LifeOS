@@ -19,6 +19,7 @@ export function useItemPanelRoute() {
     const merged = {
       ...next,
       q: search().q,
+      tag: search().tag,
       task: search().task,
       discussion: search().discussion,
       section: search().section,

@@ -1,10 +1,12 @@
 import { v } from "convex/values";
+import { defaults, laneOf } from "./lib/board";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import {
   requireAreaAccess,
+  requireAreaOwner,
   requireItemAccess,
   requireItemOwner,
   requireProfile,
@@ -456,8 +458,106 @@ export const quickCapture = mutation({
   },
 });
 
+async function snapshot(ctx: MutationCtx, item: Doc<"items">, reason: string) {
+  const { workspaceId, title, description, status, priority, dueDate } = item;
+  await ctx.db.insert("itemRevisions", {
+    workspaceId,
+    itemId: item._id,
+    title,
+    description,
+    status,
+    priority,
+    dueDate,
+    at: Date.now(),
+    reason,
+  });
+}
+
+export const history = query({
+  args: { itemId: v.id("items") },
+  handler: async (ctx, { itemId }) => {
+    const { workspace } = await requireItemOwner(ctx, itemId);
+    if (workspace.shared) throw new Error("Personal items only.");
+    return ctx.db
+      .query("itemRevisions")
+      .withIndex("by_itemId", (q) => q.eq("itemId", itemId))
+      .order("desc")
+      .take(50);
+  },
+});
+
+export const moveOnBoard = mutation({
+  args: {
+    areaId: v.id("areas"),
+    itemId: v.id("items"),
+    laneId: v.string(),
+    before: v.optional(v.id("items")),
+    expectedUpdatedAt: v.number(),
+    revision: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { workspace, area } = await requireAreaOwner(ctx, args.areaId);
+    if (area.archived || workspace.archived || workspace.shared)
+      throw new Error("Choose an active personal Area.");
+    const board = area.board ?? { lanes: defaults, order: [], revision: 0 };
+    const lane = board.lanes.find((l) => l.id === args.laneId);
+    if (!lane || board.revision !== args.revision)
+      throw new Error("Board changed. Try the move again.");
+    const item = await ctx.db.get("items", args.itemId);
+    if (
+      !item ||
+      item.workspaceId !== workspace._id ||
+      item.areaId !== area._id ||
+      item.archived ||
+      item.type !== "Task" ||
+      item.updatedAt !== args.expectedUpdatedAt
+    )
+      throw new Error("Task changed or unavailable.");
+    const rows = await ctx.db
+      .query("items")
+      .withIndex("by_areaId_and_archived", (q) =>
+        q.eq("areaId", area._id).eq("archived", false),
+      )
+      .collect();
+    const visible = rows.filter(
+      (r) =>
+        r.workspaceId === workspace._id &&
+        r.type === "Task" &&
+        r._id !== item._id,
+    );
+    const ids = new Set(visible.map((row) => row._id));
+    const order = board.order.filter((id) => ids.delete(id)).concat([...ids]);
+    if (args.before) {
+      if (
+        !visible.some(
+          (r) => r._id === args.before && laneOf(r, board.lanes) === lane.id,
+        )
+      )
+        throw new Error("Drop target changed.");
+      order.splice(order.indexOf(args.before), 0, item._id);
+    } else order.push(item._id);
+    const now = Date.now();
+    await snapshot(ctx, item, "Moved to " + lane.name);
+    await ctx.db.patch("areas", area._id, {
+      board: { ...board, order, revision: board.revision + 1 },
+    });
+    await ctx.db.patch("items", item._id, {
+      boardLaneId: lane.id,
+      status: lane.status,
+      completedAt:
+        lane.status === "Done" ? (item.completedAt ?? now) : undefined,
+      updatedAt: now,
+    });
+    if ((item.status === "Done") !== (lane.status === "Done"))
+      await recordCompletion(ctx, item, lane.status === "Done", now);
+    return null;
+  },
+});
+
 export const create = mutation({
   args: {
+    boardLaneId: v.optional(v.string()),
     workspaceId: v.id("workspaces"),
     ...itemInput,
     assignees: v.optional(v.array(v.id("profiles"))),
@@ -503,7 +603,20 @@ export const create = mutation({
     await validateLocation(ctx, args.workspaceId, areaId, args.type);
     const now = Date.now();
     const fields = normalizedFields({ ...args, areaId, parentId });
+    if (args.boardLaneId !== undefined) {
+      const area = areaId && (await ctx.db.get("areas", areaId));
+      if (
+        !area ||
+        workspace.shared ||
+        fields.type !== "Task" ||
+        !(area.board?.lanes ?? defaults).some(
+          (l) => l.id === args.boardLaneId && l.status === fields.status,
+        )
+      )
+        throw new Error("Choose a matching personal task lane.");
+    }
     const itemId = await ctx.db.insert("items", {
+      boardLaneId: args.boardLaneId,
       workspaceId: args.workspaceId,
       areaId,
       parentId,
@@ -626,8 +739,13 @@ export const update = mutation({
       fields.financialState === "Spent" || fields.financialState === "Received";
     const wasSettled =
       item.financialState === "Spent" || item.financialState === "Received";
+    if (!workspace.shared) await snapshot(ctx, item, "Edited item");
     await ctx.db.patch("items", item._id, {
       areaId,
+      boardLaneId:
+        areaId === item.areaId && status === item.status && args.type === "Task"
+          ? item.boardLaneId
+          : undefined,
       parentId,
       updatedAt: now,
       ...fields,
@@ -647,7 +765,11 @@ export const update = mutation({
     });
     if (!item.parentId && areaId !== item.areaId) {
       for (const child of currentFamily.children) {
-        await ctx.db.patch("items", child._id, { areaId, updatedAt: now });
+        await ctx.db.patch("items", child._id, {
+          areaId,
+          boardLaneId: undefined,
+          updatedAt: now,
+        });
       }
     }
     await setItemTags(ctx, item._id, item.workspaceId, args.tags);
@@ -707,8 +829,10 @@ export const setTaskDone = mutation({
       return null;
     }
     if ((item.status === "Done") === args.done) return null;
+    await snapshot(ctx, item, args.done ? "Completed" : "Reopened");
     await ctx.db.patch("items", item._id, {
       status: args.done ? "Done" : "Todo",
+      boardLaneId: undefined,
       completedAt: args.done ? Date.now() : undefined,
       updatedAt: Date.now(),
     });

@@ -266,6 +266,7 @@ export function InboxPanel(props: {
                   type="button"
                   data-motion-key={items.key(item())}
                   class="inbox-item"
+                  data-drag-item={item()._id}
                   disabled={opening() || item()._id.startsWith("temp-")}
                   draggable={
                     inPersonalWorkspace() && !item()._id.startsWith("temp-")
@@ -283,12 +284,6 @@ export function InboxPanel(props: {
                       return;
                     }
                     setDragging(true);
-                    event.dataTransfer?.setData(
-                      "application/x-lifeos-item",
-                      item()._id,
-                    );
-                    if (event.dataTransfer)
-                      event.dataTransfer.effectAllowed = "move";
                   }}
                   onDragEnd={() => setDragging(false)}
                   onClick={() => void openItem(item())}

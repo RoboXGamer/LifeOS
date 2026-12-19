@@ -25,6 +25,12 @@ export function ItemRow(props: {
   return (
     <article
       data-motion-key={items.key(props.item)}
+      data-drag-item={props.item._id}
+      draggable={
+        props.item.parentId || props.item._id.startsWith("temp-")
+          ? "false"
+          : "true"
+      }
       class={[
         "product-item-row",
         { done: item().status === "Done", compact: !!props.compact },
