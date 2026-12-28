@@ -74,7 +74,7 @@ export function LaneEditor(props: {
               );
             }}
           />{" "}
-          Backlog first
+          Include Backlog as the first lane for this Area
         </label>
         <For each={draft()} keyed={(row) => row.id}>
           {(row) => {

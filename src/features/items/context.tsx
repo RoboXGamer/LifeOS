@@ -11,7 +11,7 @@ import {
 import { nanoid } from "nanoid";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
-import { createMutation, createQuery, toError } from "../../convex";
+import { createMutation, createQuery, userError } from "../../convex";
 import { useWorkspaces } from "../workspaces/context";
 
 import { createIdentity } from "../optimisticIdentity";
@@ -57,6 +57,7 @@ interface ItemModel {
   error: Accessor<string | null>;
   clearError: () => void;
   inboxItems: Accessor<ItemView[]>;
+  agendaItems: (rows: readonly ItemView[]) => ItemView[];
   itemById: (itemId: string | undefined) => ItemView | undefined;
   childrenOf: (itemId: Id<"items">) => ItemView[];
   quickCapture: (
@@ -175,7 +176,7 @@ export function ItemProvider(props: ParentProps) {
   const setTaskDoneMutation = createMutation(api.items.setTaskDone);
   const setArchivedMutation = createMutation(api.items.setArchived);
 
-  const recordFailure = (reason: unknown) => setError(toError(reason).message);
+  const recordFailure = (reason: unknown) => setError(userError(reason, "Could not save this Item. Check your connection and try again."));
 
   const quickCapture = action(function* (
     title: string,
@@ -247,7 +248,8 @@ export function ItemProvider(props: ParentProps) {
     }
     identity.begin(optimistic._id, activeItems);
     setActiveItems((draft) => {
-      draft.unshift(optimistic);
+      // The active subscription returns creation order. Inbox sorts separately.
+      draft.push(optimistic);
     });
     try {
       const id = yield createItemMutation({ workspaceId, ...input });
@@ -428,6 +430,12 @@ export function ItemProvider(props: ParentProps) {
     profile: () => profileSource() ?? undefined,
     error,
     clearError: () => setError(null),
+    agendaItems: (rows) =>
+      identity.rows(
+        [...rows, ...activeItems].filter(
+          (row) => row.workspaceId === activeWorkspaceId(),
+        ),
+      ),
     inboxItems: () =>
       identity
         .rows(activeItems)

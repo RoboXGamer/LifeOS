@@ -1,4 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
+import { itemRelations } from "./lib/validators";
 import { v } from "convex/values";
 import {
   boardConfig,
@@ -44,6 +45,8 @@ export default defineSchema({
     .index("by_ownerId_and_archived", ["ownerId", "archived"]),
 
   areas: defineTable({
+    // Existing local records can retain legacy values. No new writes.
+    repository: v.optional(v.string()),
     board: v.optional(boardConfig),
     workspaceId: v.id("workspaces"),
     name: v.string(),
@@ -72,6 +75,10 @@ export default defineSchema({
     .index("by_workspaceId", ["workspaceId"]),
 
   items: defineTable({
+    relations: v.optional(itemRelations),
+    // Keep old personal metadata readable for existing records and exports.
+    workState: v.optional(v.union(v.literal("Working"), v.literal("Blocked"))),
+    commitId: v.optional(v.string()),
     boardLaneId: v.optional(v.string()),
     workspaceId: v.id("workspaces"),
     title: v.string(),

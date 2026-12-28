@@ -1,125 +1,163 @@
-/* Shared UI primitives — token-based styles for components/ui. */
-
-.ui-btn {
+/* Commands and inputs share geometry across page, panel and dialog hosts. */
+:is(.ui-btn, .ui-icon-btn, .primary-action) {
+  --_height: var(--control-height);
+  --_fill: var(--color-surface-solid);
+  --_ink: var(--color-text);
+  --_line: var(--color-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 40px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-strong);
+  min-height: var(--_height);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--_line);
+  border-radius: var(--radius-sm);
+  color: var(--_ink);
+  background: var(--_fill);
+  font: var(--type-action);
+  text-decoration: none;
   cursor: pointer;
   transition:
-    background var(--duration-base) var(--ease-standard),
-    border-color var(--duration-base) var(--ease-standard),
-    color var(--duration-base) var(--ease-standard);
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    color var(--duration-fast);
 }
 
-.ui-btn:disabled {
-  opacity: 0.65;
-  cursor: wait;
+:is(.ui-btn, .ui-icon-btn)[data-size="compact"] {
+  --_height: var(--control-compact);
 }
 
-.ui-btn--primary {
-  border-color: var(--color-purple);
-  color: var(--color-purple-foreground);
-  background: var(--color-purple);
-  box-shadow: var(--shadow-button);
+.ui-btn[data-size="compact"] {
+  padding-inline: var(--space-2);
 }
 
-.ui-btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-purple) 88%, black);
-}
-
-.ui-btn--secondary {
-  border-color: var(--color-border);
-  color: hsl(225 14% 38%);
-  background: var(--color-surface-solid);
-}
-
-.ui-btn--secondary:hover:not(:disabled) {
-  border-color: color-mix(
-    in srgb,
-    var(--color-purple) 40%,
-    var(--color-border)
-  );
-  color: var(--color-purple);
+.ui-btn--primary,
+.primary-action,
+.ui-btn--danger {
+  --_fill: var(--color-brand);
+  --_ink: var(--color-purple-foreground);
+  --_line: transparent;
 }
 
 .ui-btn--danger {
-  border-color: var(--color-danger-strong);
-  color: var(--color-purple-foreground);
-  background: var(--color-danger-strong);
+  --_fill: var(--color-danger-strong);
 }
 
-.ui-btn--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-danger-strong) 88%, black);
+.ui-icon-btn,
+.ui-btn--quiet {
+  --_line: transparent;
+  --_fill: transparent;
+  --_ink: var(--color-text-muted);
 }
 
 .ui-icon-btn {
-  width: 35px;
-  height: 35px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: var(--radius-md);
-  color: hsl(225 14% 40%);
-  background: var(--color-surface-muted);
-  cursor: pointer;
+  flex: none;
+  width: var(--_height);
+  padding: 0;
 }
 
-.ui-icon-btn:hover {
-  color: var(--color-purple);
+:is(.ui-btn, .ui-icon-btn)[aria-pressed="true"] {
+  --_fill: var(--color-selected);
+  --_ink: var(--color-selected-text);
+  --_line: var(--color-brand);
+}
+
+:is(.ui-btn, .ui-icon-btn, .primary-action):not(:disabled) {
+  &:is(:hover, [data-preview="hover"] > *) {
+    background-color: color-mix(in srgb, var(--_fill), var(--_ink) 8%);
+    border-color: color-mix(in srgb, var(--_line), var(--_ink) 35%);
+  }
+  &:is(:active, [data-preview="pressed"] > *) {
+    background-color: color-mix(in srgb, var(--_fill), var(--_ink) 18%);
+    border-color: var(--_ink);
+  }
+}
+
+:is(.ui-btn, .ui-icon-btn, .primary-action, .ui-input):disabled {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}
+
+:is(.ui-btn, .ui-icon-btn)[aria-busy="true"] {
+  position: relative;
+  cursor: progress;
+  background: var(--_fill);
+  border-color: var(--_line);
+  color: transparent;
+}
+
+:is(.ui-btn, .ui-icon-btn)[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--_ink);
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: ui-spin 800ms linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.ui-btn, .ui-icon-btn, .primary-action) {
+    transition: none;
+  }
+  :is(.ui-btn, .ui-icon-btn)[aria-busy="true"]::after {
+    animation: none;
+  }
 }
 
 .ui-input {
   width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 9px 10px;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
   background: var(--color-surface-input);
   color: var(--color-text);
-  font-size: var(--font-size-base);
+  font: var(--type-entry);
 }
 
-.ui-input:focus {
-  border-color: color-mix(
-    in srgb,
-    var(--color-purple) 58%,
-    var(--color-surface-solid)
-  );
-  outline: 3px solid color-mix(in srgb, var(--color-purple) 10%, transparent);
+.ui-input:is(:focus, [data-preview="focus"] > *) {
+  border-color: var(--color-focus);
+}
+
+.ui-input[aria-invalid="true"] {
+  border-color: var(--color-danger);
 }
 
 .ui-input--title {
-  padding-block: 11px;
-  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
 }
 
-.ui-textarea {
-  resize: vertical;
-}
-
-.ui-field {
+.ui-field,
+.ui-field > label {
   display: grid;
-  gap: 6px;
+  align-content: start;
+  gap: var(--space-1);
   min-width: 0;
 }
 
-.ui-field > span {
-  color: hsl(225 15% 38%);
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-bold);
+.ui-field > label > span {
+  color: var(--color-text);
+  font: var(--type-action);
 }
 
 .ui-field > small {
-  color: hsl(225 12% 50%);
-  font-size: var(--font-size-2xs);
+  font: var(--type-support);
+  color: var(--color-text-muted);
+}
+
+.ui-field > [role="alert"] {
+  color: var(--color-danger);
 }
 
 .ui-badge {
@@ -130,14 +168,12 @@
   min-height: 22px;
   padding: 3px 8px;
   border-radius: var(--radius-full);
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-strong);
-  line-height: 1;
+  font: var(--type-meta);
   white-space: nowrap;
 }
 
 .ui-badge--neutral {
-  color: hsl(225 13% 43%);
+  color: var(--color-text-muted);
   background: var(--color-surface-muted);
 }
 
@@ -169,7 +205,14 @@
   padding: 9px 10px;
   border: 1px solid;
   border-radius: var(--radius-md);
-  font-size: var(--font-size-xs);
+  font: var(--type-support);
+  overflow-wrap: anywhere;
+}
+
+.ui-notice--success {
+  border-color: var(--color-success);
+  color: var(--color-success);
+  background: var(--color-success-bg);
 }
 
 .ui-notice--error {
@@ -203,11 +246,15 @@
 }
 
 .ui-notice__dismiss {
+  min-height: 44px;
+  min-width: 44px;
+  margin-block: -8px;
+  padding-inline: 6px;
   border: 0;
   color: inherit;
   background: transparent;
   cursor: pointer;
-  font-size: var(--font-size-2xs);
+  font: var(--type-support);
   font-weight: var(--font-weight-bold);
 }
 
@@ -231,10 +278,14 @@
   background: var(--color-brand-soft);
 }
 
+.ui-empty h3 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
 .ui-empty p {
   max-width: 340px;
   color: hsl(225 13% 47%);
-  font-size: var(--font-size-xs);
+  font: var(--type-support);
 }
 
 .ui-dialog-overlay {
@@ -263,7 +314,7 @@
 }
 
 .ui-dialog-title {
-  font-size: var(--font-size-lg);
+  font: var(--type-panel);
 }
 
 .ui-dialog__description {
@@ -324,27 +375,6 @@
   width: min(500px, calc(100% - 32px));
 }
 
-.ui-dialog-content--search {
-  z-index: var(--z-search);
-  top: min(12vh, 100px);
-  translate: -50% 0;
-  width: min(620px, calc(100% - 32px));
-  max-height: min(620px, 78vh);
-  padding: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-@media (max-width: 680px) {
-  .ui-dialog-content--search {
-    top: auto;
-    bottom: 8px;
-    translate: -50% 0;
-    max-height: 82vh;
-  }
-}
-
 @media (min-width: 681px) {
   .ui-dialog-overlay--docked {
     background: transparent;
@@ -399,4 +429,20 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+.failed-capture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.failed-capture span {
+  flex: 1 1 100%;
 }

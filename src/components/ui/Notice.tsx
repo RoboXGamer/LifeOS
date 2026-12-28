@@ -3,7 +3,8 @@ import "./ui.css";
 
 export function Notice(
   props: ParentProps<{
-    tone?: "error" | "warning";
+    tone?: "error" | "warning" | "success";
+    ref?: (element: HTMLParagraphElement) => void;
     onDismiss?: () => void;
     class?: string;
   }>,
@@ -11,6 +12,7 @@ export function Notice(
   const tone = () => props.tone ?? "error";
   return (
     <p
+      ref={props.ref}
       class={`ui-notice ui-notice--${tone()} ${props.class ?? ""}`}
       role={tone() === "error" ? "alert" : "status"}
     >

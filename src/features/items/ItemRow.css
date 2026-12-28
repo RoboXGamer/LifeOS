@@ -1,4 +1,5 @@
 .product-item-row {
+  container-type: inline-size;
   min-width: 0;
   min-height: 62px;
   display: flex;
@@ -8,18 +9,14 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: rgb(255 255 255 / 90%);
-  box-shadow: 0 5px 18px rgb(36 42 76 / 4%);
-  transition: var(--duration-base) ease;
+  transition: border-color var(--duration-fast);
 }
 
 .product-item-row:hover {
   border-color: color-mix(in srgb, var(--color-purple) 28%, white);
-  box-shadow: 0 9px 24px rgb(42 36 92 / 7%);
-  translate: 0 -1px;
 }
 
-.product-item-icon,
-.product-item-check {
+.product-item-icon {
   width: 36px;
   height: 36px;
   display: grid;
@@ -31,16 +28,10 @@
   background: color-mix(in srgb, var(--color-purple) 9%, white);
 }
 
-.product-item-check {
-  cursor: pointer;
-}
-.product-item-row.done .product-item-check {
-  color: white;
-  background: var(--color-purple);
-}
-
 .product-item-copy {
-  min-width: 150px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   flex: 1;
   display: grid;
   gap: 3px;
@@ -53,13 +44,13 @@
 
 .product-item-copy strong {
   overflow: hidden;
-  font-size: var(--font-size-base);
+  font: var(--type-action);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .product-item-copy span {
   color: var(--color-text-muted);
-  font-size: 0.63rem;
+  font: var(--type-support);
 }
 .product-item-copy em {
   color: var(--color-purple);
@@ -75,17 +66,18 @@
   gap: 5px;
 }
 .product-item-tags span {
+  overflow-wrap: anywhere;
   padding: 4px 7px;
   border-radius: var(--radius-sm);
   color: hsl(250 63% 48%);
   background: hsl(250 75% 96%);
-  font-size: 0.57rem;
+  font: var(--type-meta);
 }
 .product-amount,
 .product-child-count,
 .product-item-row time {
   color: hsl(225 13% 43%);
-  font-size: 0.61rem;
+  font: var(--type-meta);
   white-space: nowrap;
 }
 .product-child-count {
@@ -114,15 +106,27 @@
   padding-block: 6px;
 }
 
-@media (max-width: 780px) {
+@container (max-width: 640px) {
   .product-item-tags,
   .product-amount,
   .product-child-count {
     display: none;
   }
 
-  .row-status-badge {
+  .product-item-row .row-status-badge {
     display: none;
+  }
+}
+
+@container (max-width: 320px) {
+  .product-item-row :is(time, .ui-badge) {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .product-item-row .product-item-open {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
@@ -131,8 +135,7 @@
     gap: 8px;
     padding-inline: 9px;
   }
-  .product-item-icon,
-  .product-item-check {
+  .product-item-icon {
     width: 33px;
     height: 33px;
   }

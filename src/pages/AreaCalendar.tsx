@@ -1,13 +1,11 @@
-import { createSignal, For, Show } from "solid-js";
-import { useParams } from "@solidjs/router";
-import { api } from "../../convex/_generated/api";
+import { createMemo, For, Show } from "solid-js";
+import { useSearchParams } from "@solidjs/router";
 import type { Id } from "../../convex/_generated/dataModel";
-import { createQuery } from "../convex";
 import { Icon } from "../Icon";
-import { Button } from "../components/ui";
 import { ItemRow } from "../features/items/ItemRow";
 import {
   compactDateLabel,
+  dateFromKey,
   localDateKey,
   monthRange,
 } from "../features/items/dates";
@@ -24,46 +22,41 @@ const addDays = (date: Date, amount: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 const startOfWeek = (date: Date) => addDays(date, -((date.getDay() + 6) % 7));
 
-export default function AreaCalendar() {
-  const params = useParams<{ areaId: string }>();
+export default function AreaCalendar(props: {
+  areaId: Id<"areas">;
+  rows: ItemView[];
+  date: string;
+}) {
   const items = useItems();
   const panel = useItemPanelRoute();
-  const areaId = () => params.areaId as Id<"areas">;
-  const area = () => items.areas().find((entry) => entry._id === areaId());
-  const [view, setView] = createSignal<CalendarView>("week");
-  const [anchor, setAnchor] = createSignal(new Date());
-  const regionRef = createRegionRef(
-    () => view() + "/" + localDateKey(anchor()),
-  );
-  const [selectedDate, setSelectedDate] = createSignal(localDateKey());
+  const [params, setParams] = useSearchParams();
+  const view = (): CalendarView =>
+    params.period === "month" || params.period === "agenda"
+      ? params.period
+      : "week";
+  const setView = (period: CalendarView) =>
+    setParams({ period }, { replace: true });
+  const selectedDate = () => props.date;
+  const setSelectedDate = (day: string) =>
+    setParams({ day }, { replace: true });
+  const anchor = createMemo(() => dateFromKey(selectedDate()));
   const range = () => {
     if (view() === "month") return monthRange(anchor());
     const start = startOfWeek(anchor());
     const end = addDays(start, view() === "agenda" ? 41 : 6);
     return { fromDate: localDateKey(start), toDate: localDateKey(end) };
   };
-  const source = createQuery(api.items.listByArea, () => ({
-    areaId: areaId(),
-  }));
-  const calendarItems = () => {
-    const currentRange = range();
-    const merged = new Map<Id<"items">, ItemView>();
-    const include = (item: ItemView) => {
-      if (
-        item.areaId === areaId() &&
-        item.dueDate &&
-        item.dueDate >= currentRange.fromDate &&
-        item.dueDate <= currentRange.toDate
-      ) {
-        merged.set(item._id, item);
-      }
-    };
-    for (const item of source() ?? []) include(item);
-    for (const item of items.activeItems) {
-      include(item);
-    }
-    return [...merged.values()];
-  };
+  const regionRef = createRegionRef(() => view() + "/" + range().fromDate);
+  const calendarItems = createMemo(() => {
+    const { fromDate, toDate } = range();
+    return props.rows
+      .filter(
+        (item) =>
+          item.dueDate && item.dueDate >= fromDate && item.dueDate <= toDate,
+      )
+      .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+  });
+  const undated = createMemo(() => props.rows.filter((item) => !item.dueDate));
   const weekDays = () =>
     Array.from({ length: 7 }, (_, index) =>
       addDays(startOfWeek(anchor()), index),
@@ -72,16 +65,13 @@ export default function AreaCalendar() {
     calendarItems().filter((item) => item.dueDate === date);
   const selectedItems = () => itemsFor(selectedDate());
   const overdue = () =>
-    items.activeItems
-      .filter(
-        (item) =>
-          item.areaId === areaId() &&
-          item.type === "Task" &&
-          item.status !== "Done" &&
-          item.dueDate &&
-          item.dueDate < localDateKey(),
-      )
-      .slice(0, 5);
+    props.rows.filter(
+      (item) =>
+        item.type === "Task" &&
+        item.status !== "Done" &&
+        item.dueDate &&
+        item.dueDate < localDateKey(),
+    );
   const rangeLabel = () => {
     if (view() === "month")
       return new Intl.DateTimeFormat(undefined, {
@@ -103,35 +93,21 @@ export default function AreaCalendar() {
       view() === "month"
         ? new Date(current.getFullYear(), current.getMonth() + amount, 1)
         : addDays(current, amount * (view() === "agenda" ? 42 : 7));
-    setAnchor(next);
     setSelectedDate(
       localDateKey(view() === "month" ? next : startOfWeek(next)),
     );
   };
   const goToday = () => {
-    setAnchor(new Date());
     setSelectedDate(localDateKey());
   };
-  const createOn = (date: string) => panel.createItem({ area: areaId(), date });
+  const createOn = (date: string) =>
+    panel.createItem({ area: props.areaId, date });
   const open = (itemId: Id<"items">) => panel.openItem(itemId);
   const toggle = (itemId: Id<"items">, done: boolean) =>
     void items.setTaskDone(itemId, done);
 
   return (
     <section class="area-calendar-page">
-      <header class="calendar-product-header">
-        <div class="area-breadcrumb">
-          <a href="/app/areas">Areas</a>
-          <Icon name="chevronRight" size={14} />
-          <a href={`/app/areas/${areaId()}`}>{area()?.name ?? "Area"}</a>
-          <Icon name="chevronRight" size={14} />
-          <span>Calendar</span>
-        </div>
-        <Button variant="primary" onClick={() => createOn(selectedDate())}>
-          <Icon name="plus" size={17} /> New Item
-        </Button>
-      </header>
-
       <div class="calendar-toolbar">
         <div class="calendar-navigation">
           <button aria-label="Previous period" onClick={() => move(-1)}>
@@ -147,38 +123,37 @@ export default function AreaCalendar() {
           <For each={["week", "agenda", "month"] as CalendarView[]}>
             {(mode) => (
               <button
+                aria-pressed={view() === mode ? "true" : "false"}
                 class={{ active: view() === mode }}
                 onClick={() => setView(mode)}
               >
-                {mode}
+                {mode === "agenda"
+                  ? "6-week list"
+                  : mode === "month"
+                    ? "Month"
+                    : "Week"}
               </button>
             )}
           </For>
         </div>
       </div>
 
-      <div class="calendar-stats">
-        <Metric label="In range" value={calendarItems().length} />
-        <Metric
-          label="Tasks"
-          value={calendarItems().filter((item) => item.type === "Task").length}
-        />
-        <Metric
-          label="Events"
-          value={calendarItems().filter((item) => item.type === "Event").length}
-        />
-        <Metric
-          label="Finances"
-          value={
-            calendarItems().filter(
-              (item) => item.type === "Expense" || item.type === "Income",
-            ).length
-          }
-        />
+      <div class="calendar-summary">
+        <span>{calendarItems().length} in range</span>
+        <details>
+          <summary>Undated ({undated().length})</summary>
+          <For
+            each={undated()}
+            keyed={items.key}
+            fallback={<p>No undated items.</p>}
+          >
+            {(item) => <MiniItem item={item()} onOpen={open} />}
+          </For>
+        </details>
       </div>
 
       <div class="calendar-product-layout">
-        <main ref={regionRef}>
+        <div class="calendar-grid" ref={regionRef}>
           <Show when={view() === "week"}>
             <WeekView
               days={weekDays()}
@@ -204,7 +179,7 @@ export default function AreaCalendar() {
               onSelect={setSelectedDate}
             />
           </Show>
-        </main>
+        </div>
         <aside class="calendar-day-panel">
           <header>
             <div>
@@ -241,15 +216,6 @@ export default function AreaCalendar() {
   );
 }
 
-function Metric(props: { label: string; value: number }) {
-  return (
-    <div>
-      <strong>{props.value}</strong>
-      <span>{props.label}</span>
-    </div>
-  );
-}
-
 function WeekView(props: {
   days: Date[];
   itemsFor: (date: string) => ItemView[];
@@ -270,16 +236,22 @@ function WeekView(props: {
                 selected: props.selectedDate === key,
                 today: localDateKey() === key,
               }}
-              onClick={() => props.onSelect(key)}
             >
-              <header>
+              <button
+                class="calendar-week-day"
+                aria-label={compactDateLabel(key)}
+                aria-pressed={props.selectedDate === key ? "true" : "false"}
+                onClick={() => props.onSelect(key)}
+              >
                 <span>{weekdays[index()]}</span>
                 <strong>{day.getDate()}</strong>
-              </header>
+              </button>
               <div>
                 <For each={props.itemsFor(key)} keyed={items.key}>
                   {(item) => (
                     <button
+                      aria-label={item().title}
+                      title={item().title}
                       data-motion-key={items.key(item())}
                       class={`calendar-chip type-${item().type?.toLowerCase() ?? "item"}`}
                       onClick={(event) => {
@@ -295,12 +267,13 @@ function WeekView(props: {
               </div>
               <button
                 class="calendar-add-day"
+                aria-label={"Add item on " + compactDateLabel(key)}
                 onClick={(event) => {
                   event.stopPropagation();
                   props.onCreate(key);
                 }}
               >
-                <Icon name="plus" size={13} /> Add item
+                <Icon name="plus" size={13} /> <span>Add item</span>
               </button>
             </section>
           );
@@ -397,6 +370,10 @@ function MonthView(props: {
                     selected: props.selectedDate === key,
                     today: localDateKey() === key,
                   }}
+                  aria-label={
+                    compactDateLabel(key) + ", " + dayItems().length + " items"
+                  }
+                  aria-pressed={props.selectedDate === key ? "true" : "false"}
                   onClick={() => props.onSelect(key)}
                 >
                   <strong>{date().getDate()}</strong>

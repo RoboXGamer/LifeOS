@@ -830,7 +830,11 @@ test("personal lanes preserve task order, ownership and completion on removal", 
   await expect(
     outsider.mutation(api.items.moveOnBoard, move),
   ).rejects.toThrow();
-  await owner.mutation(api.items.moveOnBoard, move);
+  await owner.mutation(api.items.moveOnBoard, {
+    ...move,
+    swim: { by: "Priority", key: "1" },
+  });
+  expect((await rows()).find((r) => r._id === two)?.priority).toBe(1);
   await expect(
     outsider.query(api.items.history, { itemId: two }),
   ).rejects.toThrow();
@@ -843,11 +847,13 @@ test("personal lanes preserve task order, ownership and completion on removal", 
   expect((await board()).order).toEqual([two, one]);
   await owner.mutation(api.items.moveOnBoard, {
     ...move,
+    swim: { by: "Tag", key: "Urgent" },
     revision: 2,
     itemId: one,
     before: two,
     expectedUpdatedAt: (await rows()).find((row) => row._id === one)!.updatedAt,
   });
+  expect((await rows()).find((r) => r._id === one)?.tags).toContain("urgent");
   expect((await board()).order).toEqual([one, two]);
   await owner.mutation(api.areas.configureBoard, {
     areaId,
@@ -859,4 +865,82 @@ test("personal lanes preserve task order, ownership and completion on removal", 
       (row) => !row.boardLaneId && row.status === "In Progress",
     ),
   ).toBe(true);
+});
+
+test("Area exports and links enforce ownership, workspace isolation and acyclic blockers", async () => {
+  const { owner, privateId, member, memberPrivateId, outsider } =
+    await fixture();
+  const areaId = await owner.mutation(api.areas.create, {
+    workspaceId: privateId,
+    name: "Export",
+    icon: "folder",
+    color: "#123456",
+  });
+  const first = await owner.mutation(api.items.create, {
+    ...task(privateId, "One"),
+    areaId,
+  });
+  const second = await owner.mutation(api.items.create, {
+    ...task(privateId, "Two"),
+    areaId,
+  });
+  const foreign = await member.mutation(
+    api.items.create,
+    task(memberPrivateId, "Private"),
+  );
+  const read = async (itemId: Id<"items">) =>
+    (await owner.query(api.items.list, { workspaceId: privateId })).find(
+      (row) => row._id === itemId,
+    )!;
+  const link = async (
+    itemId: Id<"items">,
+    target: Id<"items">,
+    remove = false,
+  ) =>
+    owner.mutation(api.items.linkItem, {
+      itemId,
+      expectedUpdatedAt: (await read(itemId)).updatedAt,
+      change: { kind: "blockedBy", target, remove },
+    });
+  await expect(
+    outsider.query(api.items.exportArea, { areaId }),
+  ).rejects.toThrow();
+  await expect(link(first, foreign)).rejects.toThrow();
+  await expect(link(first, first)).rejects.toThrow();
+  await link(first, second);
+  await expect(link(second, first)).rejects.toThrow("cycle");
+  const data = await owner.query(api.items.exportArea, { areaId });
+  expect(data.items).toHaveLength(2);
+  expect(data.items.find((row) => row._id === first)?.relations).toEqual([
+    { kind: "blockedBy", target: second },
+  ]);
+  await link(first, second, true);
+  expect((await read(first)).relations).toEqual([]);
+  const args = {
+    itemId: first,
+    expectedUpdatedAt: (await read(first)).updatedAt,
+  };
+  await expect(
+    owner.mutation(api.items.linkItem, {
+      ...args,
+      change: { kind: "reference", value: "javascript:alert(1)" },
+    }),
+  ).rejects.toThrow();
+  await expect(
+    owner.mutation(api.items.linkItem, {
+      ...args,
+      change: { kind: "reference", value: "https://user:pass@example.org/" },
+    }),
+  ).rejects.toThrow();
+  await owner.mutation(api.items.linkItem, {
+    ...args,
+    change: { kind: "reference", value: "https://example.org/resource" },
+  });
+  expect((await read(first)).referenceUrl).toBe("https://example.org/resource");
+  await expect(
+    owner.mutation(api.items.linkItem, {
+      ...args,
+      change: { kind: "reference", value: "" },
+    }),
+  ).rejects.toThrow();
 });

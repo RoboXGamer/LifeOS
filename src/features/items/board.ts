@@ -61,3 +61,18 @@ export function boardTasks(
             now - Number(windowDays) * 86400000)),
   );
 }
+
+export function boardOtherItems(
+  rows: readonly ItemView[],
+  query: string,
+  priority: string,
+  tag: string,
+) {
+  return rows.filter(
+    (item) =>
+      item.type !== "Task" &&
+      matchesItem(item, query) &&
+      (!priority || String(item.priority ?? 0) === priority) &&
+      (!tag || item.tags.includes(tag)),
+  );
+}

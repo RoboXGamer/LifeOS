@@ -1,22 +1,30 @@
-import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  onSettled,
+} from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { api } from "../../../convex/_generated/api";
 import { Icon } from "../../Icon";
-import {
-  IconButton,
-  Notice,
-  LoadingRegion,
-  Skeleton,
-} from "../../components/ui";
+import { Notice, LoadingRegion, Skeleton } from "../../components/ui";
 import { createConnectionState, createQuery } from "../../convex";
 import { useWorkspaces } from "../workspaces/context";
 import { useItems, type ItemView } from "./context";
 import { useItemPanelRoute } from "./routing";
 import { itemIcon } from "./types";
-import { trapTabKey } from "./focus";
-import "./InboxPanel.css";
+import { SidePanel } from "../../components/ui/SidePanel";
+import { InboxCapture } from "./InboxCapture";
+import {
+  createFailedCaptures,
+  FailedCaptures,
+} from "../../components/ui/failedCaptures";
 
 export function InboxPanel(props: {
+  hostRef: (el: HTMLDivElement) => void;
   open: boolean;
   docked: boolean;
   onClose: (returnFocus?: boolean) => void;
@@ -35,6 +43,8 @@ export function InboxPanel(props: {
     sessionStorage.getItem(preferenceKey),
   );
   const active = workspaces.activeWorkspace;
+  const captureScope = () => destination()?.id ?? "";
+  const failedCaptures = createFailedCaptures<string>(captureScope, "inbox");
   const personal = () =>
     workspaces.state.workspaces.filter(
       (workspace) =>
@@ -56,6 +66,11 @@ export function InboxPanel(props: {
       )
     );
   };
+  createEffect(captureScope, (current, previous) => {
+    if (!previous || current === previous) return;
+    if (title().trim()) failedCaptures.add(previous, title().trim());
+    setTitle("");
+  });
   const inPersonalWorkspace = () =>
     !!destination() && active()?.id === destination()?.id;
   const personalItems = createQuery(
@@ -68,8 +83,8 @@ export function InboxPanel(props: {
     },
     { initialValue: [] },
   );
-  const inboxItems = () =>
-    inPersonalWorkspace()
+  const inboxItems = createMemo(() => {
+    const rows = inPersonalWorkspace()
       ? items.inboxItems()
       : (personalItems() ?? []).filter(
           (item) =>
@@ -77,6 +92,10 @@ export function InboxPanel(props: {
             item.areaId === null &&
             item.parentId === null,
         );
+
+    // Keep the optimistic newest-first order when the subscription catches up.
+    return rows.sort((a, b) => b._creationTime - a._creationTime);
+  });
 
   const rememberPersonal = (workspaceId: string) => {
     setPersonalId(workspaceId);
@@ -117,10 +136,19 @@ export function InboxPanel(props: {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !panel.search().mode &&
+        !panel.search().item &&
+        (event.target === captureInput ||
+          !(event.target as HTMLElement)?.closest?.(
+            "input,textarea,select,[contenteditable=true]",
+          )) &&
         props.open &&
-        !document.querySelector("dialog[open]")
+        !document.querySelector(
+          "dialog[open],.ui-dialog-content,.workspace-popover,.action-menu,.area-popover,:popover-open",
+        )
       ) {
-        if (title().trim()) {
+        if (event.target === captureInput && title().trim()) {
           setTitle("");
           captureInput?.blur();
         } else props.onClose();
@@ -130,197 +158,187 @@ export function InboxPanel(props: {
     return () => window.removeEventListener("keydown", closeOnEscape);
   });
 
-  const capture = async (event: SubmitEvent) => {
-    event.preventDefault();
-    const cleanTitle = title().trim();
+  const capture = async (cleanTitle: string) => {
     const workspaceId = destination()?.id;
-    if (!cleanTitle || !workspaceId) return;
+    if (!workspaceId) return;
     setTitle("");
+    // Commit the cleared field before the async action holds pending writes.
+    flush();
     const saved = await items.quickCapture(cleanTitle, workspaceId);
-    if (!saved && !title()) setTitle(cleanTitle);
-    queueMicrotask(() => captureInput?.focus());
+    if (!saved) failedCaptures.add(workspaceId, cleanTitle);
   };
 
+  createEffect(
+    () => props.open && !props.docked,
+    (modal) => {
+      if (modal)
+        queueMicrotask(() => captureInput?.focus({ preventScroll: true }));
+    },
+  );
+
   return (
-    <div
-      class={["inbox-panel-backdrop", { dragging: dragging() }]}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
-      }}
+    <SidePanel
+      side="left"
+      id="inbox-panel"
+      label="Inbox"
+      dropArea="inbox"
+      hostRef={props.hostRef}
+      open={props.open}
+      docked={props.docked}
+      dragging={dragging()}
+      onCollapse={() => props.onClose()}
+      onDismiss={() => props.onClose()}
     >
-      <aside
-        class="inbox-panel"
-        role={
-          props.open ? (props.docked ? "complementary" : "dialog") : undefined
-        }
-        aria-modal={props.open && !props.docked ? "true" : undefined}
-        aria-hidden={props.open ? undefined : "true"}
-        inert={!props.open}
-        aria-label="Inbox"
-        onKeyDown={(event) => {
-          if (!props.docked) trapTabKey(event);
-        }}
-      >
-        <header>
-          <div class="inbox-title-row">
-            <h2>Inbox</h2>
+      <header>
+        <div class="inbox-title-row">
+          <h2>Inbox</h2>
+          <Show when={inboxItems().length}>
             <strong
               class="inbox-count"
               aria-label={`${inboxItems().length} unsorted items`}
             >
               {inboxItems().length}
             </strong>
-          </div>
-          <IconButton label="Close Inbox" onClick={() => props.onClose()}>
-            <Icon name="close" size={18} />
-          </IconButton>
-        </header>
-
-        <div class="inbox-capture-row">
-          <Show when={active()?.shared && destination()}>
-            {(workspace) => (
-              <Show
-                when={personal().length > 1}
-                fallback={
-                  <p class="inbox-destination">
-                    Private Inbox · {workspace().name}
-                  </p>
-                }
-              >
-                <label class="inbox-destination">
-                  Private Inbox
-                  <select
-                    value={workspace().id}
-                    onChange={(event) =>
-                      rememberPersonal(event.currentTarget.value)
-                    }
-                  >
-                    <For each={personal()} keyed={(entry) => entry.id}>
-                      {(entry) => (
-                        <option value={entry().id}>{entry().name}</option>
-                      )}
-                    </For>
-                  </select>
-                </label>
-              </Show>
-            )}
           </Show>
-          <form
-            class={`inbox-item inbox-add${title().trim() ? " inbox-add--filled" : ""}`}
-            onSubmit={capture}
-            onClick={() => captureInput?.focus()}
-          >
-            <span>
-              {title().trim() ? (
-                <Icon name="inbox" size={17} />
-              ) : (
-                <Icon name="plus" size={18} />
-              )}
-            </span>
-            <input
-              id="quick-capture"
-              ref={(element) => {
-                captureInput = element;
-              }}
-              value={title()}
-              maxlength="200"
-              aria-label="Capture without organizing"
-              onInput={(event) => setTitle(event.currentTarget.value)}
-            />
-          </form>
         </div>
+      </header>
 
-        <Show
-          when={
-            connection().hasEverConnected && !connection().isWebSocketConnected
-          }
-        >
-          <Notice tone="warning" class="inbox-notice">
-            Reconnecting. Your list is still available.
-          </Notice>
-        </Show>
-
-        <Show when={openError() || items.error()}>
-          {(message) => (
-            <Notice
-              class="inbox-notice"
-              tone="error"
-              onDismiss={() => {
-                setOpenError("");
-                items.clearError();
-              }}
+      <div class="inbox-capture-row">
+        <Show when={active()?.shared && destination()}>
+          {(workspace) => (
+            <Show
+              when={personal().length > 1}
+              fallback={
+                <p class="inbox-destination">
+                  Private Inbox · {workspace().name}
+                </p>
+              }
             >
-              {message()}
-            </Notice>
+              <label class="inbox-destination">
+                Private Inbox
+                <select
+                  value={workspace().id}
+                  onChange={(event) =>
+                    rememberPersonal(event.currentTarget.value)
+                  }
+                >
+                  <For each={personal()} keyed={(entry) => entry.id}>
+                    {(entry) => (
+                      <option value={entry().id}>{entry().name}</option>
+                    )}
+                  </For>
+                </select>
+              </label>
+            </Show>
           )}
         </Show>
+        <InboxCapture
+          id="quick-capture"
+          inputRef={(element) => { captureInput = element; }}
+          value={title()}
+          onInput={setTitle}
+          onCapture={capture}
+        />
+      </div>
 
-        <LoadingRegion
-          ready={inPersonalWorkspace() ? items.ready() : personalItems.ready()}
-          fallback={<Skeleton decorative variant="row" count={3} />}
-        >
-          <div class="inbox-list">
-            <For each={inboxItems()} keyed={items.key}>
-              {(item) => (
-                <button
-                  type="button"
-                  data-motion-key={items.key(item())}
-                  class="inbox-item"
-                  data-drag-item={item()._id}
-                  disabled={opening() || item()._id.startsWith("temp-")}
-                  draggable={
-                    inPersonalWorkspace() && !item()._id.startsWith("temp-")
-                      ? "true"
-                      : "false"
+      <FailedCaptures
+        queue={failedCaptures}
+        scope={captureScope}
+        label={(value) => value}
+        retry={(value) =>
+          items.quickCapture(value, captureScope() as ItemView["workspaceId"])
+        }
+      />
+
+      <Show
+        when={
+          connection().hasEverConnected && !connection().isWebSocketConnected
+        }
+      >
+        <Notice tone="warning" class="inbox-notice">
+          Reconnecting. Your list is still available.
+        </Notice>
+      </Show>
+
+      <Show when={openError() || items.error()}>
+        {(message) => (
+          <Notice
+            class="inbox-notice"
+            tone="error"
+            onDismiss={() => {
+              setOpenError("");
+              items.clearError();
+            }}
+          >
+            {message()}
+          </Notice>
+        )}
+      </Show>
+
+      <LoadingRegion
+        ready={inPersonalWorkspace() ? items.ready() : personalItems.ready()}
+        fallback={<Skeleton decorative variant="row" count={3} />}
+      >
+        <div class="inbox-list">
+          <For each={inboxItems()} keyed={items.key}>
+            {(item) => (
+              <button
+                type="button"
+                data-motion-key={items.key(item())}
+                class="inbox-item"
+                data-drag-item={item()._id}
+                disabled={opening() || item()._id.startsWith("temp-")}
+                draggable={
+                  inPersonalWorkspace() && !item()._id.startsWith("temp-")
+                    ? "true"
+                    : "false"
+                }
+                title={
+                  inPersonalWorkspace()
+                    ? undefined
+                    : `Open in ${destination()?.name ?? "personal workspace"}`
+                }
+                onDragStart={(event) => {
+                  if (!inPersonalWorkspace()) {
+                    event.preventDefault();
+                    return;
                   }
-                  title={
-                    inPersonalWorkspace()
-                      ? undefined
-                      : `Open in ${destination()?.name ?? "personal workspace"}`
-                  }
-                  onDragStart={(event) => {
-                    if (!inPersonalWorkspace()) {
-                      event.preventDefault();
-                      return;
-                    }
-                    setDragging(true);
-                  }}
-                  onDragEnd={() => setDragging(false)}
-                  onClick={() => void openItem(item())}
-                >
-                  <span>
-                    <Icon name={itemIcon(item().type)} size={17} />
-                  </span>
-                  <div>
-                    <strong>{item().title}</strong>
-                    <small>
-                      {item().type
-                        ? `${item().type} · ready to organize`
-                        : "Unsorted · choose a type when ready"}
-                    </small>
-                  </div>
-                  <Icon name="chevronRight" size={16} />
-                </button>
-              )}
-            </For>
+                  setDragging(true);
+                }}
+                onDragEnd={() => setDragging(false)}
+                onClick={() => void openItem(item())}
+              >
+                <span>
+                  <Icon name={itemIcon(item().type)} size={17} />
+                </span>
+                <div>
+                  <strong>{item().title}</strong>
+                  <small>
+                    {item().type
+                      ? `${item().type} · ready to organize`
+                      : "Unsorted · choose a type when ready"}
+                  </small>
+                </div>
+                <Icon name="chevronRight" size={16} />
+              </button>
+            )}
+          </For>
+        </div>
+      </LoadingRegion>
+      <Show when={items.profile()?.isAnonymous && inboxItems().length >= 3}>
+        <div class="inbox-account-prompt">
+          <span>
+            <Icon name="sparkle" size={17} />
+          </span>
+          <div>
+            <strong>Keep your space yours</strong>
+            <p>
+              You can continue now. Sign in later to make this space permanent.
+            </p>
           </div>
-        </LoadingRegion>
-        <Show when={items.profile()?.isAnonymous && inboxItems().length >= 3}>
-          <div class="inbox-account-prompt">
-            <span>
-              <Icon name="sparkle" size={17} />
-            </span>
-            <div>
-              <strong>Keep your space yours</strong>
-              <p>
-                You can continue now. Sign in later to make this space
-                permanent.
-              </p>
-            </div>
-            <a href="/app/login">Log in</a>
-          </div>
-        </Show>
-      </aside>
-    </div>
+          <a href="/app/login">Log in</a>
+        </div>
+      </Show>
+    </SidePanel>
   );
 }

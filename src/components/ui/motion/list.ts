@@ -26,8 +26,6 @@ const owners = [
   ".tag-list",
   ".area-product-list",
   ".area-children",
-  ".search-results",
-  ".search-result-list",
   ".archive-list",
   ".workspace-list",
   ".ag-grid",
@@ -67,7 +65,6 @@ const rowsSelector = [
   ".tag-pill",
   ".area-family",
   ".product-item-row",
-  ".search-result",
   ".archive-item",
   ".ag-card",
   ".ag-line",
@@ -171,7 +168,17 @@ export function attachListMotion(
       motionNow() - Number(panel.dataset.motionEnteredAt) <
         getMotionPolicy().panel * 1000;
     const shouldSkip = blocked() || parentEntering || all.length > 500;
-    const entrants = visible.filter((el) => !history.has(key(el)));
+    // Inline Area creation replaces a visible folder in place. Replaying the
+    // list entrance would briefly hide the folder the user just named.
+    const entrants = visible.filter(
+      (el) =>
+        !history.has(key(el)) &&
+        !el.matches(".area-inline-create") &&
+        !el.matches(".tag-inline-create") &&
+        !el.matches('.ag-line:has([data-motion-key*="temp-"])') &&
+        !(root.closest(".agenda, .tag-list") && key(el).includes("temp-")) &&
+        !(el.matches(".area-item") && key(el).includes("temp-")),
+    );
     const survivors = visible.filter((el) => {
       const old = previous.get(key(el)),
         rect = current.get(key(el))!;
@@ -195,6 +202,7 @@ export function attachListMotion(
       });
       if (diagnostics.length > 30) diagnostics.shift();
     }
+    let moveFromY: number | undefined;
     if (
       !shouldSkip &&
       snapshot &&
@@ -202,7 +210,15 @@ export function attachListMotion(
       survivors.length
     ) {
       const motion = playFlip(snapshot, survivors);
-      if (motion) running.add(motion);
+      if (motion) {
+        running.add(motion);
+        // Slide a new capture in with the previous first row. A separate
+        // fade from below would paint both titles in the same space.
+        if (root.matches(".inbox-list") && entrants[0] === visible[0]) {
+          const first = key(survivors[0]);
+          moveFromY = previous.get(first)!.y - current.get(first)!.y;
+        }
+      }
     }
     const entering = shouldSkip
       ? entrants.filter(
@@ -216,6 +232,7 @@ export function attachListMotion(
       : entrants;
     if (entering.length) {
       const motion = animateEnter(entering, {
+        moveFromY,
         stagger: initial && !entering.some((el) => key(el).includes("temp-")),
         scale: false,
       });
@@ -331,6 +348,13 @@ export function attachMotionSurface(root: HTMLElement) {
   });
   observer.observe(root, { childList: true, subtree: true });
   const invalidate = (event: Event) => {
+    // Typing in the fixed-height capture row leaves its sibling list in
+    // place. Preserve its positions so existing items can slide on Enter.
+    if (
+      event.target instanceof HTMLInputElement &&
+      event.target.id === "quick-capture"
+    )
+      return;
     quietUntil = performance.now() + motionLimits.interactionCooldown;
     lists.forEach((controller) => controller.invalidate(event));
   };

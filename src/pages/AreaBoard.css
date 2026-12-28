@@ -1,4 +1,4 @@
-﻿.personal-board {
+.personal-board {
   min-height: 0;
   display: flex;
   flex: 1;
@@ -6,16 +6,22 @@
   gap: 12px;
   overflow: auto;
 }
-.board-options,
 .personal-lanes {
   display: flex;
   gap: 10px;
 }
-.board-options {
-  align-items: center;
-  flex-wrap: wrap;
+.board-scroll-hint {
+  display: none;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  margin: 0;
 }
-.personal-board :is(select, input, .board-options button) {
+@container (max-width: 499px) {
+  .board-scroll-hint {
+    display: block;
+  }
+}
+.personal-board input {
   background: white;
   color: inherit;
   border: 1px solid var(--color-border);
@@ -28,6 +34,115 @@
   flex: 1;
   align-items: stretch;
 }
+.board-other-items {
+  flex: none;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+.board-other-items h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  font-size: 15px;
+}
+.board-other-items h3 span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.board-other-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 9px;
+}
+.board-other-grid article {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-solid);
+  box-shadow: 0 1px 3px var(--color-shadow);
+}
+.personal-board article.board-child {
+  border-inline-start: 3px solid var(--color-brand);
+}
+.board-family {
+  min-width: 0;
+  padding: 0 6px 6px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.personal-board .board-family button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-brand);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.board-family summary {
+  cursor: pointer;
+  padding-block: 4px;
+}
+.board-family details button {
+  padding-inline-start: 12px;
+}
+.personal-board[data-layout="Grouped list"]
+  .personal-lanes
+  article:has(.board-family) {
+  flex-wrap: wrap;
+}
+.personal-board[data-layout="Grouped list"] .board-family {
+  flex-basis: 100%;
+  order: 1;
+}
+.board-family:empty {
+  display: none;
+}
+.board-other-grid button {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.board-other-grid button:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+}
+.board-other-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.board-other-grid strong {
+  display: block;
+  font-size: 14px;
+}
+.board-other-grid small {
+  display: inline-block;
+  margin: 7px 4px 0 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+}
+.personal-board[data-density="Compact"] .board-other-grid button {
+  padding: 7px;
+}
 .personal-lanes section {
   flex: 1;
   min-width: 0;
@@ -37,6 +152,7 @@
 }
 .personal-lanes h3 {
   display: flex;
+  height: 32px;
   align-items: center;
   gap: 8px;
   font-size: 15px;
@@ -77,7 +193,7 @@
   box-shadow: 0 1px 3px var(--color-shadow);
   cursor: grab;
 }
-.personal-lanes article button {
+.personal-lanes article button:not(.ui-btn, .ui-icon-btn) {
   display: block;
   width: 100%;
   text-align: left;
@@ -108,14 +224,16 @@
   color: var(--color-text-muted);
   background: var(--color-surface-muted);
 }
-.personal-lanes article select {
-  margin-top: 8px;
-  font-size: 12px;
-}
 .personal-lanes [aria-current="true"],
 .personal-lanes .valid-lane:hover {
-  outline: 2px solid #2878ea;
+  outline: var(--focus-ring);
   outline-offset: -2px;
+}
+.board-card-actions > .ui-btn {
+  font: var(--type-support);
+}
+.personal-board[data-layout="Grouped list"] article > button:first-child {
+  flex: 1;
 }
 .personal-lanes .lifted {
   box-shadow: 0 6px 16px #28245436;
@@ -123,23 +241,6 @@
 .personal-board[data-density="Compact"] article {
   padding: 7px;
   margin-top: 5px;
-}
-.personal-board[data-density="Compact"] article select {
-  padding: 3px;
-}
-@container (max-width: 760px) {
-  .personal-lanes {
-    flex-direction: column;
-  }
-  .personal-lanes section {
-    flex: auto;
-  }
-  .area-toolbar {
-    flex-wrap: wrap;
-  }
-  .area-type-tabs {
-    overflow: auto;
-  }
 }
 @media (pointer: coarse) {
   .personal-board :is(select, input, button) {
@@ -149,8 +250,45 @@
 .personal-lanes section {
   min-width: min(220px, 100%);
 }
-.personal-lanes h3 {
+@container (min-width: 500px) and (max-width: 760px) {
+  .personal-board[data-layout="Columns"] .personal-lanes section {
+    min-width: 150px;
+    padding: 7px;
+  }
+}
+@container (max-width: 499px) {
+  .personal-board[data-layout="Grouped list"] .personal-lanes section {
+    flex: auto;
+  }
+}
+.personal-board[data-layout="Columns"] .personal-lanes {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: auto;
+}
+.personal-board[data-layout="Columns"] .personal-lanes section {
+  flex: 1 1 220px;
+}
+.personal-lanes h3 b {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-section);
+}
+.personal-lanes h3 i {
+  flex: none;
+}
+.personal-lanes .lane-capture-status {
+  display: none;
+  background: none;
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--type-meta);
   overflow-wrap: anywhere;
+}
+.personal-lanes form:focus-within .lane-capture-status {
+  display: block;
 }
 .personal-lanes .insert-before {
   box-shadow: 0 -4px 0 var(--color-brand);
@@ -171,7 +309,7 @@
   grid-template-columns: minmax(80px, 1fr) minmax(75px, 110px) repeat(3, 32px);
   gap: 4px;
 }
-.lane-editor :is(input, select, button:not(.ui-btn)) {
+.lane-editor :is(input, select, button:not(.ui-btn, .ui-icon-btn)) {
   min-width: 0;
   padding: 6px;
   background: white;
@@ -194,23 +332,10 @@
     grid-column: 1/-1;
   }
 }
-.personal-lanes article button {
+.personal-lanes article button:not(.ui-btn, .ui-icon-btn) {
   cursor: grab;
   padding-block: 6px 12px;
   user-select: none;
-}
-.personal-lanes article select {
-  margin-top: 0;
-  max-width: 100%;
-}
-.personal-lanes h3 button {
-  margin-inline-start: auto;
-  border: none;
-  border-radius: 6px;
-  background: white;
-  color: var(--color-brand);
-  width: 28px;
-  min-height: 28px;
 }
 .personal-lanes .lane-folded > :not(h3) {
   display: none;
@@ -218,7 +343,7 @@
 .personal-board[data-layout="Grouped list"] .personal-lanes {
   flex-direction: column;
 }
-.personal-board[data-layout="Grouped list"] section {
+.personal-board[data-layout="Grouped list"] .personal-lanes section {
   flex: auto;
 }
 .personal-board[data-layout="Grouped list"] article {
@@ -227,19 +352,37 @@
   gap: 12px;
   padding: 5px 10px;
 }
-.personal-board[data-layout="Grouped list"] article button {
+.personal-board[data-layout="Grouped list"]
+  article
+  button:not(.ui-btn, .ui-icon-btn) {
   min-width: 0;
   padding: 6px;
 }
-.personal-board[data-layout="Grouped list"] article select {
-  max-width: 40%;
+.personal-lanes .swim-head {
+  display: block;
+  width: 100%;
+  padding: 7px 4px;
+  margin-top: 6px;
+  border: none;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-@container (min-width:761px) {
-  .personal-board[data-layout="Columns"] .lane-folded {
-    flex: 0 0 54px;
-    min-width: 54px;
-  }
-  .personal-board[data-layout="Columns"] .lane-folded h3 {
-    writing-mode: vertical-rl;
-  }
+.personal-lanes [data-swim] p {
+  padding: 5px;
+  margin: 2px;
+}
+.personal-lanes .valid-lane [data-swim]:hover {
+  border-radius: 10px;
+  outline: 2px solid var(--color-brand);
+}
+
+.board-card-actions {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: space-between;
 }

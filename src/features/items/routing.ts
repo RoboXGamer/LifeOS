@@ -1,5 +1,10 @@
 import { useLocation, useNavigate } from "@solidjs/router";
+import { createContext, useContext, type Signal } from "solid-js";
 import type { AppRouteSearch, ItemPanelMode } from "../../router";
+
+// A collapsed editor is still the current route. Re-selecting the same item
+// must reveal it even when the router correctly skips a duplicate navigation.
+export const InspectorCollapsed = createContext<Signal<boolean>>();
 
 function toQueryString(search: AppRouteSearch): string {
   const params = new URLSearchParams();
@@ -11,14 +16,19 @@ function toQueryString(search: AppRouteSearch): string {
 }
 
 export function useItemPanelRoute() {
+  const [collapsed, setCollapsed] = useContext(InspectorCollapsed);
   const location = useLocation();
   const navigate = useNavigate();
   const search = () => location.query as AppRouteSearch;
 
   const update = (next: AppRouteSearch, replace = false) => {
+    if (next.item || next.mode === "create") setCollapsed(false);
     const merged = {
       ...next,
       q: search().q,
+      view: search().view,
+      day: search().day,
+      period: search().period,
       tag: search().tag,
       task: search().task,
       discussion: search().discussion,
@@ -47,5 +57,5 @@ export function useItemPanelRoute() {
     });
   const close = () => update({});
 
-  return { search, update, openItem, createItem, close };
+  return { search, update, openItem, createItem, close, collapsed, setCollapsed };
 }

@@ -6,20 +6,15 @@ import { useItems, type ItemView } from "./context";
 
 export function ItemHistory(props: { item: ItemView }) {
   const items = useItems();
-  const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const history = createQuery(
     api.items.history,
-    () => (open() ? { itemId: props.item._id } : "skip"),
+    () => ({ itemId: props.item._id }),
     { initialValue: [] },
   );
   return (
-    <details
-      class="item-history"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>History</summary>
-      <Show when={open() && history.ready()} fallback={<p>Loading…</p>}>
+    <section class="item-history">
+      <Show when={history.ready()} fallback={<p>Loading…</p>}>
         <For
           each={history()?.filter((r) => r.itemId === props.item._id)}
           keyed={(revision) => revision._id}
@@ -91,6 +86,6 @@ export function ItemHistory(props: { item: ItemView }) {
           }}
         </For>
       </Show>
-    </details>
+    </section>
   );
 }

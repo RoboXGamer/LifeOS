@@ -152,12 +152,18 @@ export function visibleElements(
 }
 export function animateEnter(
   targets: Iterable<Element>,
-  options?: { scale?: boolean; stagger?: boolean; fadeOnly?: boolean },
+  options?: {
+    scale?: boolean;
+    stagger?: boolean;
+    fadeOnly?: boolean;
+    moveFromY?: number;
+  },
 ) {
   if (prefersReducedMotion() || document.hidden) return;
   const rows = visibleElements(targets).slice(0, motionLimits.visibleRows);
   if (!rows.length) return;
   const p = getMotionPolicy();
+  const moving = options?.moveFromY !== undefined;
   return owned(rows, (done) => {
     const timeline = gsap.timeline({ onComplete: done });
     rows.forEach((row, i) => {
@@ -165,15 +171,15 @@ export function animateEnter(
         row,
         {
           opacity: 0,
-          y: options?.fadeOnly ? 0 : p.distanceEnter,
+          y: options?.moveFromY ?? (options?.fadeOnly ? 0 : p.distanceEnter),
           ...(options?.scale ? { scale: p.scaleEnter } : {}),
         },
         {
           opacity: 1,
           y: 0,
           ...(options?.scale ? { scale: 1 } : {}),
-          duration: options?.fadeOnly ? p.feedback : p.enter,
-          ease: ease(p.easeEnter),
+          duration: moving ? p.move : options?.fadeOnly ? p.feedback : p.enter,
+          ease: ease(moving ? p.easeMove : p.easeEnter),
           overwrite: "auto",
         },
         options?.stagger === false

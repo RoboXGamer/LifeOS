@@ -11,7 +11,11 @@ import { getMotionPolicy, prefersReducedMotion } from "./policy";
 import { afterMotion } from "./clock";
 
 /** Logical close is immediate. Only inert presentation survives the short exit. */
-export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
+export function createPresence(
+  open: Accessor<boolean>,
+  direction: -1 | 1 = 1,
+  duration: "exit" | "panel" = "exit",
+) {
   const [present, setPresent] = createSignal(untrack(open));
   let element: HTMLElement | undefined;
   let animation: MotionHandle | undefined;
@@ -29,7 +33,7 @@ export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
   };
   const update = (value: boolean) => {
     const current = ++generation;
-    const resuming = !!animation && present();
+    const resuming = !!animation && untrack(present);
     clear(true);
     if (value) {
       setPresent(true);
@@ -41,7 +45,7 @@ export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
           resuming,
         );
       });
-    } else if (present()) {
+    } else if (untrack(present)) {
       const finish = () => {
         if (disposed || current !== generation || open()) return;
         cancelTimer?.();
@@ -51,7 +55,10 @@ export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
       };
       // The fallback also works in a background tab or when a tween is killed.
       finishExit = finish;
-      cancelTimer = afterMotion(getMotionPolicy().exit * 1000 + 60, finish);
+      cancelTimer = afterMotion(
+        getMotionPolicy()[duration] * 1000 + 60,
+        finish,
+      );
       if (element)
         animation = animatePanelOut(element, finish, {
           x: direction * getMotionPolicy().distancePanel,
@@ -79,13 +86,14 @@ export function createPresence(open: Accessor<boolean>, direction: -1 | 1 = 1) {
   };
 }
 
-/** Keeps a Show payload until the associated Kobalte exit has completed. */
+/** Keeps a Show payload until the associated visual exit has completed. */
 export function createRetained<T>(
   value: Accessor<T | null | undefined | false>,
+  duration: "exit" | "panel" = "exit",
 ) {
   const payload = createMemo(value);
   const open = createMemo(() => !!payload());
-  const presence = createPresence(open);
+  const presence = createPresence(open, 1, duration);
   const retained = createMemo<T | undefined>(
     (previous) => payload() || (presence.present() ? previous : undefined),
   );

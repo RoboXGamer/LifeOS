@@ -20,20 +20,16 @@
     0 0 0 4px var(--color-border);
 }
 
-.workspace-menu-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-dropdown);
-  border: 0;
-  background: transparent;
+.workspace-help {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
-
 .workspace-popover {
-  position: absolute;
   z-index: var(--z-popover);
-  bottom: -4px;
-  left: 56px;
-  width: min(340px, calc(100vw - 88px));
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(80dvh, var(--kb-popper-content-available-height, 80dvh));
+  overflow: auto;
   padding: 14px;
   border: 1px solid var(--color-border);
   border-radius: 18px;
@@ -150,16 +146,6 @@
   padding: 8px 10px;
 }
 
-.workspace-form button {
-  border: 0;
-  border-radius: var(--radius-md);
-  padding: 0 12px;
-  color: white;
-  background: var(--color-purple);
-  cursor: pointer;
-  font-weight: var(--font-weight-strong);
-}
-
 .workspace-popover footer {
   display: flex;
   flex-wrap: wrap;
@@ -207,14 +193,4 @@
 .workspace-popover footer button:disabled {
   opacity: 0.38;
   cursor: not-allowed;
-}
-
-@media (max-width: 640px) {
-  .workspace-popover {
-    position: fixed;
-    right: 12px;
-    bottom: 80px;
-    left: 12px;
-    width: auto;
-  }
 }

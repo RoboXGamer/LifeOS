@@ -1,3 +1,4 @@
+import { Notice } from "../../components/ui/Notice";
 import { RetainedShow } from "../../components/ui";
 import { createSignal, For, Show } from "solid-js";
 import { api } from "../../../convex/_generated/api";
@@ -783,7 +784,7 @@ function Recurring(props: WorkspaceScope) {
               {schedule().nextDate ? " · next " + schedule().nextDate : ""}
             </summary>
             <Show when={schedule().error}>
-              <p class="collab-error">{schedule().error}</p>
+              <Notice >{schedule().error}</Notice>
             </Show>
             <For
               each={schedule().occurrences}

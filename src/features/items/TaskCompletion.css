@@ -1,0 +1,33 @@
+.task-completion {
+  position: relative;
+  z-index: var(--z-raised);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-compact);
+  height: var(--control-compact);
+  color: var(--color-brand);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.task-completion:hover {
+  background: var(--color-brand-soft);
+}
+.task-completion input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--color-brand);
+  cursor: inherit;
+}
+.task-completion:disabled,
+.task-completion:has(:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+@media (pointer: coarse) {
+  .task-completion {
+    width: 44px;
+    height: 44px;
+  }
+}

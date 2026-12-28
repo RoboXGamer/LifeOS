@@ -7,7 +7,7 @@
 }
 
 :root {
-  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --sans: var(--font-family-sans);
 
   scroll-behavior: smooth;
   font-family: var(--sans);
@@ -65,21 +65,13 @@ p {
   text-wrap: pretty;
 }
 
-body,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-p,
-li,
-textarea,
-input,
-select,
-button,
-th,
-td {
+body {
+  font: var(--type-body);
+}
+
+/* Keep fluid display type in the public landing page. */
+body:where(:has(.landing-page)),
+:where(.landing-page) :is(h1,h2,h3,h4,h5,h6,p,li,textarea,input,select,button,th,td) {
   --fl: 0;
   --font-size-min: 14;
   --font-size-max: 20;
@@ -135,9 +127,14 @@ body {
   --fl: 0;
 }
 
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+:focus-visible,
+:where([data-preview="focus"] > :is(.ui-btn,.ui-icon-btn,.ui-input)) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-gap);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto; }
 }
 
 #root {

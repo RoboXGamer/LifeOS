@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { relationKind } from "./lib/validators";
 import { defaults, laneOf } from "./lib/board";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -263,7 +264,7 @@ export const list = query({
         .withIndex("by_workspaceId_and_archived", (q) =>
           q.eq("workspaceId", args.workspaceId).eq("archived", false),
         )
-        .take(access.workspace.shared ? 500 : 300),
+        .take(500),
       visibleAreaIds(ctx, args.workspaceId),
     ]);
     const visible = items.filter(
@@ -283,8 +284,130 @@ export const listArchived = query({
       .withIndex("by_workspaceId_and_archived", (q) =>
         q.eq("workspaceId", args.workspaceId).eq("archived", true),
       )
-      .take(300);
+      .take(500);
     return await Promise.all(items.map((item) => itemWithTags(ctx, item)));
+  },
+});
+
+export const linkItem = mutation({
+  args: {
+    itemId: v.id("items"),
+    expectedUpdatedAt: v.number(),
+    change: v.union(
+      v.object({ kind: v.literal("reference"), value: v.string() }),
+      v.object({
+        kind: relationKind,
+        target: v.id("items"),
+        remove: v.boolean(),
+      }),
+    ),
+  },
+  returns: v.null(),
+  handler: async (ctx, { itemId, expectedUpdatedAt, change }) => {
+    const { workspace, item } = await requireItemOwner(ctx, itemId);
+    if (
+      workspace.shared ||
+      workspace.archived ||
+      item.archived ||
+      item.updatedAt !== expectedUpdatedAt
+    )
+      throw new Error(
+        "Choose an active personal item and refresh before editing links.",
+      );
+    const updatedAt = Math.max(Date.now(), item.updatedAt + 1);
+    if (change.kind === "reference") {
+      const value = change.value.trim();
+      if (value) {
+        let url: URL;
+        try {
+          url = new URL(value);
+        } catch {
+          throw new Error("Enter a valid web address.");
+        }
+        if (
+          !["https:", "http:"].includes(url.protocol) ||
+          url.username ||
+          url.password ||
+          value.length > 2048
+        )
+          throw new Error(
+            "Enter a public HTTP or HTTPS address without credentials.",
+          );
+      }
+      await ctx.db.patch("items", itemId, {
+        referenceUrl: value || undefined,
+        updatedAt,
+      });
+    } else {
+      const relations = (item.relations ?? []).filter(
+        (r) => r.kind !== change.kind || r.target !== change.target,
+      );
+      if (!change.remove) {
+        const target = await ctx.db.get("items", change.target);
+        if (
+          !target ||
+          target.workspaceId !== workspace._id ||
+          target.archived ||
+          target._id === itemId
+        )
+          throw new Error("Choose another active item in this workspace.");
+        if (relations.length >= 30)
+          throw new Error("An item can have up to 30 links.");
+        if (change.kind === "blockedBy") {
+          if (item.type !== "Task" || target.type !== "Task")
+            throw new Error("Only tasks can block each other.");
+          const tasks = await ctx.db
+            .query("items")
+            .withIndex("by_workspaceId", (q) =>
+              q.eq("workspaceId", workspace._id),
+            )
+            .collect();
+          const graph = new Map(tasks.map((t) => [t._id, t.relations ?? []]));
+          const stack = [change.target],
+            seen = new Set<string>();
+          while (stack.length) {
+            const next = stack.pop()!;
+            if (next === itemId)
+              throw new Error("This dependency would create a cycle.");
+            if (seen.has(next)) continue;
+            seen.add(next);
+            for (const r of graph.get(next) ?? [])
+              if (r.kind === "blockedBy") stack.push(r.target);
+          }
+        }
+        relations.push({ kind: change.kind, target: change.target });
+      }
+      await ctx.db.patch("items", itemId, { relations, updatedAt });
+    }
+    return null;
+  },
+});
+
+export const exportArea = query({
+  args: { areaId: v.id("areas") },
+  handler: async (ctx, { areaId }) => {
+    const { workspace, area } = await requireAreaOwner(ctx, areaId);
+    if (workspace.shared) throw new Error("Choose a personal Area.");
+    const rows = await ctx.db
+      .query("items")
+      .withIndex("by_workspaceId_and_areaId", (q) =>
+        q.eq("workspaceId", workspace._id).eq("areaId", areaId),
+      )
+      .collect();
+    const ids = new Set(rows.map((r) => r._id));
+    return {
+      version: 1,
+      area: {
+        ...area,
+        board: area.board
+          ? {
+              ...area.board,
+              order: area.board.order.filter((id) => ids.has(id)),
+            }
+          : undefined,
+      },
+      items: await Promise.all(rows.map((row) => itemWithTags(ctx, row))),
+    };
   },
 });
 
@@ -304,15 +427,15 @@ export const listByArea = query({
       .withIndex("by_areaId_and_archived", (q) =>
         q.eq("areaId", area._id).eq("archived", false),
       )
-      .take(300);
+      .take(500);
     return await Promise.all(items.map((item) => itemWithTags(ctx, item)));
   },
 });
 
 export const listAgenda = query({
-  args: { workspaceId: v.id("workspaces"), date: v.string() },
+  args: { workspaceId: v.id("workspaces"), date: v.string(), includeOverdue: v.optional(v.boolean()) },
   returns: v.array(itemView),
-  handler: async (ctx, { workspaceId, date }) => {
+  handler: async (ctx, { workspaceId, date, includeOverdue }) => {
     if (!(await findWorkspaceAccess(ctx, workspaceId))) return [];
     const today = cleanDueDate(date);
     if (!today) return [];
@@ -322,6 +445,9 @@ export const listAgenda = query({
     const monday = new Date(today + "T00:00:00Z");
     monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
     const start = monday.toISOString().slice(0, 10);
+    const nextMonday = new Date(monday);
+    nextMonday.setUTCDate(monday.getUTCDate() + 7);
+    const end = nextMonday.toISOString().slice(0, 10);
     const overdue = ctx.db
       .query("items")
       .withIndex("by_workspaceId_and_dueDate", (q) =>
@@ -338,12 +464,12 @@ export const listAgenda = query({
     const schedule = ctx.db
       .query("items")
       .withIndex("by_workspaceId_and_dueDate", (q) =>
-        q.eq("workspaceId", workspaceId).gte("dueDate", start),
+        q.eq("workspaceId", workspaceId).gte("dueDate", start).lt("dueDate", end),
       )
       .filter((q) => q.eq(q.field("archived"), false));
     const [past, next] = await Promise.all([
-      overdue.take(150),
-      schedule.take(450),
+      includeOverdue ? overdue.take(500) : [],
+      schedule.take(500),
     ]);
     return Promise.all(
       [...past, ...next].filter(visible).map((item) => itemWithTags(ctx, item)),
@@ -379,7 +505,7 @@ export const listAreaRange = query({
           .gte("dueDate", fromDate)
           .lte("dueDate", toDate),
       )
-      .take(200);
+      .take(500);
     return await Promise.all(
       items
         .filter((item) => !item.archived)
@@ -488,6 +614,12 @@ export const history = query({
 
 export const moveOnBoard = mutation({
   args: {
+    swim: v.optional(
+      v.object({
+        by: v.union(v.literal("Priority"), v.literal("Tag")),
+        key: v.string(),
+      }),
+    ),
     areaId: v.id("areas"),
     itemId: v.id("items"),
     laneId: v.string(),
@@ -539,10 +671,32 @@ export const moveOnBoard = mutation({
     } else order.push(item._id);
     const now = Date.now();
     await snapshot(ctx, item, "Moved to " + lane.name);
+    const assignment: { priority?: 1 | 2 | 3 } = {};
+    if (args.swim) {
+      const { by, key } = args.swim;
+      if (by === "Priority") {
+        if (!["", "1", "2", "3"].includes(key))
+          throw Error("Invalid priority.");
+        assignment.priority = key ? (Number(key) as 1 | 2 | 3) : undefined;
+      } else {
+        const { tags } = await itemWithTags(ctx, item);
+        if (key !== (tags[0] ?? "")) {
+          if (!key && tags.length > 1)
+            throw Error("Remove extra tags before moving to Untagged.");
+          await setItemTags(
+            ctx,
+            item._id,
+            workspace._id,
+            key ? [key, ...tags.slice(1)] : [],
+          );
+        }
+      }
+    }
     await ctx.db.patch("areas", area._id, {
       board: { ...board, order, revision: board.revision + 1 },
     });
     await ctx.db.patch("items", item._id, {
+      ...assignment,
       boardLaneId: lane.id,
       status: lane.status,
       completedAt:

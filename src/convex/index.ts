@@ -6,7 +6,7 @@ export type { ConvexMutation } from "./mutation";
 export { createConvexAction } from "./action";
 export type { ConvexAction } from "./action";
 export { createConnectionState } from "./connection";
-export { toError } from "./utils";
+export { toError, userError } from "./utils";
 export type { MaybeAccessor, CreateQueryOptions } from "./utils";
 
 export type { OptimisticUpdate, OptimisticLocalStore } from "convex/browser";

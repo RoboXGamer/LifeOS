@@ -277,7 +277,7 @@
   left: 0;
 }
 .space-menu > div > a,
-.collaboration-page .space-menu > div > button:not(.primary-action) {
+.collaboration-page .space-menu > div > button:not(.primary-action, .ui-btn, .ui-icon-btn) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -525,7 +525,7 @@
 .space-calendar-day.outside-month time {
   color: #606a81;
 }
-.collaboration-page .space-calendar-day header button:not(.primary-action) {
+.collaboration-page .space-calendar-day header button:not(.primary-action, .ui-btn, .ui-icon-btn) {
   display: inline-grid;
   place-items: center;
   padding: 2px;
@@ -767,8 +767,8 @@
   color: var(--collab-muted);
   font-size: 11px;
 }
-.space-item-section button:not(.primary-action),
-.workspace-dialog button:not(.primary-action) {
+.space-item-section button:not(.primary-action, .ui-btn, .ui-icon-btn),
+.workspace-dialog button:not(.primary-action, .ui-btn, .ui-icon-btn) {
   border: 1px solid var(--collab-line);
   border-radius: 8px;
   background: white;
@@ -781,33 +781,10 @@
 .workspace-dialog :is(button, input, select, textarea, summary):focus-visible,
 .space-item-section
   :is(button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #9380f0;
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
-:is(.collaboration-page, .workspace-dialog, .space-item-section)
-  .primary-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  border: 0;
-  border-radius: 8px;
-  padding: 7px 13px;
-  background: var(--collab-purple);
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 680;
-  line-height: 1.3;
-  text-decoration: none;
-  cursor: pointer;
-}
-:is(.collaboration-page, .workspace-dialog, .space-item-section)
-  .primary-action:hover {
-  background: #4534b9;
-}
-:is(.workspace-dialog, .space-item-section) button:disabled {
+:is(.workspace-dialog, .space-item-section) button:disabled:not(.ui-btn, .ui-icon-btn) {
   opacity: 0.55;
   cursor: default;
 }
@@ -1080,11 +1057,11 @@
 }
 .collaboration-page
   :is(input, select, textarea, button, a, summary):focus-visible {
-  outline: 3px solid #bbb2ff;
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 .collaboration-page
-  button:where(:not(.primary-action, .collab-tool-nav button)) {
+  button:where(:not(.primary-action, .ui-btn, .ui-icon-btn, .collab-tool-nav button)) {
   padding: 7px 11px;
   border: 1px solid #e4e5ef;
   border-radius: 8px;
@@ -1095,35 +1072,21 @@
   font-weight: 600;
   cursor: pointer;
 }
-.collaboration-page button:not(.primary-action):hover {
+.collaboration-page button:not(.primary-action, .ui-btn, .ui-icon-btn):hover {
   border-color: #d4cef5;
   color: #5342cf;
 }
 .collaboration-page
   button:where(
-    :not(.primary-action, .collab-tool-nav button)
+    :not(.primary-action, .ui-btn, .ui-icon-btn, .collab-tool-nav button)
   )[aria-pressed="true"] {
   border-color: #ddd7ff;
   background: #f0edff;
   color: #5744d7;
 }
-.collaboration-page button:disabled {
+.collaboration-page button:disabled:not(.ui-btn, .ui-icon-btn) {
   opacity: 0.5;
   cursor: default;
-}
-.collab-error,
-.collab-notice {
-  padding: 10px 12px;
-  border-radius: 9px;
-  font-size: 13px;
-}
-.collab-error {
-  color: #8d1830;
-  background: #fff0f2;
-}
-.collab-notice {
-  color: #204539;
-  background: #eaf7ee;
 }
 .collab-dot {
   display: inline-block;
