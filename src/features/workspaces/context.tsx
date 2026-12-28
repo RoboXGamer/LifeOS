@@ -173,6 +173,7 @@ export function WorkspaceProvider(props: ParentProps) {
 
   const selectWorkspace = action(function* (workspaceId: Id<"workspaces">) {
     if (workspaceId.startsWith("temp-")) return false;
+    if (workspaceId !== state.activeWorkspaceId && !window.dispatchEvent(new Event("lifeos:before-workspace-change", { cancelable: true }))) return false;
     setError(null);
     setState((draft) => {
       draft.activeWorkspaceId = workspaceId;

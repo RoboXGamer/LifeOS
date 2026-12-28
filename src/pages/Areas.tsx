@@ -5,6 +5,7 @@ import {
   Show,
   action,
   createOptimisticStore,
+  createMemo,
   createSignal,
   untrack,
   until,
@@ -22,9 +23,16 @@ import {
   PendingRegion,
   createInlineCreate,
 } from "../components/ui";
-import { createMutation, createQuery, toError } from "../convex";
+import { createMutation, createQuery, userError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
-import "./Areas.css";
+import { AreaArtwork, AreaCard, AreaViewToggle } from "../features/AreaCard";
+import { FailedCaptures } from "../components/ui/failedCaptures";
+import {
+  ordered,
+  reorder,
+  readAreaOrder,
+  saveAreaOrder,
+} from "../features/areaOrder";
 
 const areaIcons: IconName[] = [
   "folder",
@@ -81,14 +89,47 @@ export default function Areas() {
     () => activeWorkspaceId() ?? "",
     (row) => row._id,
   );
-  const areas = () =>
-    identity.rows(
-      rawAreas.filter((row) => row.workspaceId === activeWorkspaceId()),
+  const [order, setOrder] = createSignal(readAreaOrder());
+  const areas = createMemo(() =>
+    ordered(
+      identity.rows(
+        rawAreas.filter((row) => row.workspaceId === activeWorkspaceId()),
+      ),
+      order(),
+    ),
+  );
+  const [dragged, setDragged] = createSignal("");
+  const [dropTarget, setDropTarget] = createSignal("");
+  const [announcement, announce] = createSignal("");
+  const sortable = createMemo(
+    () => areas().length > 1 && !areas().some((a) => a._id.startsWith("temp-")),
+  );
+  const clearDrag = () => {
+    setDragged("");
+    setDropTarget("");
+  };
+  const moveArea = (id: string, to: string) => {
+    const rows = areas();
+    const row = rows.find((a) => a._id === id);
+    const index = rows.findIndex((a) => a._id === to);
+    if (!sortable() || !row || index < 0 || id === to) return;
+    const next = reorder(
+      order(),
+      rows.map((a) => a._id),
+      id,
+      to,
     );
+    setOrder(next);
+    saveAreaOrder(next);
+    announce(
+      row.name + " moved to position " + (index + 1) + " of " + rows.length,
+    );
+  };
+
   const createAreaMutation = createMutation(api.areas.create);
   const archiveAreaMutation = createMutation(api.areas.setArchived);
 
-  const recordFailure = (reason: unknown) => setError(toError(reason).message);
+  const recordFailure = (reason: unknown) => setError(userError(reason, "Could not save this Area. Check your connection and try again."));
 
   const createArea = action(function* (input: AreaInput) {
     const workspaceId = activeWorkspaceId();
@@ -144,34 +185,19 @@ export default function Areas() {
 
   const inlineCreate = createInlineCreate(async (name) =>
     createArea({ name, icon: "folder", color: areaColors[0] }),
+    () => activeWorkspaceId() ?? "", "areas",
   );
 
   return (
     <section class="areas-page">
+      <FailedCaptures queue={inlineCreate.failures} scope={() => activeWorkspaceId() ?? ""} label={(name) => name} retry={inlineCreate.retry} />
       <header class="areas-header">
         <h2>Areas</h2>
-        <div class="areas-header-actions">
-          <div class="area-view-toggle" role="group" aria-label="Area view">
-            <button
-              type="button"
-              class={{ active: view() === "grid" }}
-              aria-label="Grid view"
-              title="Grid view"
-              onClick={() => setView("grid")}
-            >
-              <Icon name="grid" size={16} />
-            </button>
-            <button
-              type="button"
-              class={{ active: view() === "list" }}
-              aria-label="List view"
-              title="List view"
-              onClick={() => setView("list")}
-            >
-              <Icon name="list" size={16} />
-            </button>
+        <Show when={areas().length > 0}>
+          <div class="areas-header-actions">
+            <AreaViewToggle view={view()} onChange={setView} />
           </div>
-        </div>
+        </Show>
       </header>
 
       <Show when={error()}>
@@ -183,62 +209,76 @@ export default function Areas() {
       </Show>
 
       <Errored
-        fallback={(reason) => <Notice tone="error">{String(reason)}</Notice>}
+        fallback={() => <Notice tone="error">Could not load Areas. Check your connection and try again.</Notice>}
       >
         <Loading fallback={<PendingRegion variant="card" count={3} />}>
           <LoadingRegion
             ready={areaSource.ready()}
             fallback={<AreasSkeleton />}
           >
+            <span class="ui-sr-only" role="status">
+              {announcement()}
+            </span>
             <div class={["areas-grid", `view-${view()}`]}>
               <For each={areas()} keyed={identity.key}>
-                {(area) => (
-                  <article
-                    class="area-item"
-                    data-motion-key={identity.key(area())}
-                    style={{ "--_deco-color": area().color }}
-                    data-drop-area={area()._id}
-                  >
-                    <a
-                      class="area-card-link"
-                      href={`/app/areas/${area()._id}`}
-                      aria-label={`Open ${area().name}`}
-                      aria-disabled={
-                        area()._id.startsWith("temp-") ? "true" : undefined
-                      }
-                      onClick={(event) => {
-                        if (area()._id.startsWith("temp-"))
-                          event.preventDefault();
-                      }}
-                    />
-                    <div class="deco">
-                      <div class="deco-blobs">
-                        <span class="shape shape-a" />
-                        <span class="shape shape-b" />
-                      </div>
-                      <Icon
-                        name={area().icon as IconName}
-                        size={40}
-                        strokeWidth={1.3}
-                      />
-                    </div>
-                    <div class="area-title">
-                      <h3>{area().name}</h3>
-                      <div class="area-actions">
-                        <button
-                          type="button"
-                          aria-label={`Archive ${area().name}`}
-                          disabled={
-                            area()._id.startsWith("temp-") ||
-                            workspaces.activeWorkspace()?.role !== "owner"
-                          }
-                          onClick={() => archiveArea(area()._id)}
-                        >
-                          <Icon name="archive" size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
+                {(area, index) => (
+                  <AreaCard
+                    id={area()._id}
+                    motionKey={identity.key(area())}
+                    href={`/app/areas/${area()._id}`}
+                    name={area().name}
+                    icon={area().icon as IconName}
+                    color={area().color}
+                    pending={area()._id.startsWith("temp-")}
+                    target={dropTarget() === area()._id}
+                    moving={dragged() === area()._id}
+                    onArchive={workspaces.activeWorkspace()?.role === "owner" ? () => archiveArea(area()._id) : undefined}
+                    first={index() === 0}
+                    last={index() === areas().length - 1}
+                    onMove={sortable() ? (step) => {
+                      const next = areas()[index() + step];
+                      if (next) moveArea(area()._id, next._id);
+                    } : undefined}
+                    onDragOver={(event) => {
+                      if (!dragged() || dragged() === area()._id) return;
+                      event.preventDefault();
+                      if (event.dataTransfer)
+                        event.dataTransfer.dropEffect = "move";
+                      setDropTarget(area()._id);
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        !event.currentTarget.contains(
+                          event.relatedTarget as Node | null,
+                        ) &&
+                        dropTarget() === area()._id
+                      )
+                        setDropTarget("");
+                    }}
+                    onDrop={(event) => {
+                      const id = dragged();
+                      if (
+                        !id ||
+                        event.dataTransfer?.getData(
+                          "application/x-lifeos-area",
+                        ) !== id
+                      )
+                        return;
+                      event.preventDefault();
+                      moveArea(id, area()._id);
+                      clearDrag();
+                    }}
+                    onDragStart={(event) => {
+                      if (!event.dataTransfer || !sortable()) return;
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData(
+                        "application/x-lifeos-area",
+                        area()._id,
+                      );
+                      setDragged(area()._id);
+                    }}
+                    onDragEnd={clearDrag}
+                  />
                 )}
               </For>
               <Show
@@ -261,19 +301,14 @@ export default function Areas() {
                   onSubmit={inlineCreate.submit}
                   onKeyDown={inlineCreate.onKeyDown}
                 >
-                  <div class="deco">
-                    <div class="deco-blobs">
-                      <span class="shape shape-a" />
-                      <span class="shape shape-b" />
-                    </div>
-                    <Icon name="folder" size={40} strokeWidth={1.3} />
-                  </div>
+                  <AreaArtwork icon="folder" />
                   <div class="area-title">
                     <input
                       ref={inlineCreate.inputRef}
                       value={inlineCreate.name()}
                       maxlength="80"
                       aria-label="New Area name"
+                      placeholder="Area name"
                       onBlur={inlineCreate.onBlur}
                       onInput={(event) =>
                         inlineCreate.setName(event.currentTarget.value)
@@ -373,7 +408,7 @@ export function AreaEditor(props: {
               {(choice) => (
                 <button
                   type="button"
-                  class={{ active: icon() === choice }}
+                  aria-pressed={icon() === choice ? "true" : "false"}
                   aria-label={`Use ${choice} icon`}
                   onClick={() => setIcon(choice)}
                 >
@@ -391,7 +426,7 @@ export function AreaEditor(props: {
               {(choice) => (
                 <button
                   type="button"
-                  class={{ active: color() === choice }}
+                  aria-pressed={color() === choice ? "true" : "false"}
                   aria-label={`Use color ${choice}`}
                   style={{ "--_choice": choice }}
                   onClick={() => setColor(choice)}

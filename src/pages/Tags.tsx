@@ -1,7 +1,9 @@
+import { ActionMenu } from "../components/ui/ActionMenu";
 import {
   action,
   createOptimisticStore,
   createSignal,
+  flush,
   For,
   Show,
   until,
@@ -10,7 +12,7 @@ import { nanoid } from "nanoid";
 import { useLocation } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
-import { createMutation, createQuery, toError } from "../convex";
+import { createMutation, createQuery } from "../convex";
 import { Icon } from "../Icon";
 import {
   Notice,
@@ -18,12 +20,13 @@ import {
   Skeleton,
   createInlineCreate,
 } from "../components/ui";
-import { ItemTableHeader, ItemTableRow } from "../features/items/ItemTable";
+import { ItemTable, ItemTableRow } from "../features/items/ItemTable";
 import { useItems } from "../features/items/context";
 import { useItemPanelRoute } from "../features/items/routing";
 import { useWorkspaces } from "../features/workspaces/context";
 import "./Organization.css";
 import "./Retrieval.css";
+import { FailedCaptures } from "../components/ui/failedCaptures";
 
 import { createIdentity } from "../features/optimisticIdentity";
 
@@ -52,11 +55,13 @@ export default function Tags() {
     (row) => row._id,
   );
   const tags = () =>
-    identity.rows(
-      rawTags.filter(
-        (row) => row.workspaceId === workspaces.state.activeWorkspaceId,
-      ),
-    );
+    identity
+      .rows(
+        rawTags.filter(
+          (row) => row.workspaceId === workspaces.state.activeWorkspaceId,
+        ),
+      )
+      .sort((a, b) => a.createdAt - b.createdAt || a._creationTime - b._creationTime);
   const renameMutation = createMutation(api.tags.rename);
   const removeMutation = createMutation(api.tags.remove);
   const createTagMutation = createMutation(api.tags.create);
@@ -65,12 +70,25 @@ export default function Tags() {
     typeof location.query.tag === "string" ? location.query.tag : null,
   );
   const [editing, setEditing] = createSignal<string | null>(null);
-  const [menuFor, setMenuFor] = createSignal<string | null>(null);
   const [name, setName] = createSignal("");
   const [error, setError] = createSignal<string | null>(null);
   const isOwner = () => workspaces.activeWorkspace()?.role === "owner";
   const selectedTag = () =>
-    tags().find((tag) => tag._id === selected()) ?? tags()[0];
+    tags().find(
+      (tag) => tag._id === selected() || identity.key(tag) === selected(),
+    ) ?? tags()[0];
+  const validate = (value: string, except?: string) => {
+    const normalized = value
+      .trim()
+      .replace(/^#+/, "")
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+    if (!/^[a-z0-9][a-z0-9 _-]{0,39}$/.test(normalized))
+      return "Start with a letter or number. Use letters, numbers, spaces, _ or -.";
+    if (tags().some((t) => t._id !== except && t.normalizedName === normalized))
+      return "That tag already exists.";
+    return null;
+  };
   const taggedItems = () => {
     const tag = selectedTag();
     if (!tag) return [];
@@ -85,11 +103,14 @@ export default function Tags() {
   };
   const saveRename = async (tagId: Id<"tags">) => {
     if (tagId.startsWith("temp-")) return;
+    const issue = validate(name(), tagId);
+    setError(issue);
+    if (issue) return;
     try {
       await renameMutation({ tagId, name: name() });
       setEditing(null);
-    } catch (reason) {
-      setError(toError(reason).message);
+    } catch {
+      setError("Could not rename this tag. Check the name and try again.");
     }
   };
   const remove = async (tagId: Id<"tags">) => {
@@ -97,17 +118,16 @@ export default function Tags() {
     try {
       await removeMutation({ tagId });
       if (selected() === tagId) setSelected(null);
-    } catch (reason) {
-      setError(toError(reason).message);
+    } catch {
+      setError("Could not delete this tag. Remove it from any items first.");
     }
   };
-  const createTag = action(function* (rawName: string) {
+  const createTag = action(function* (rawName: string, tempId: Id<"tags">) {
     const workspaceId = workspaces.state.activeWorkspaceId;
     if (!workspaceId) return false;
     setError(null);
     const displayName = rawName.trim().replace(/^#+/, "").replace(/\s+/g, " ");
     const normalizedName = displayName.toLowerCase();
-    const tempId = `temp-${nanoid()}` as Id<"tags">;
     const now = Date.now();
     identity.begin(tempId, rawTags);
     setTags((draft) => {
@@ -124,13 +144,8 @@ export default function Tags() {
         itemCount: 0,
         countIsLimited: false,
       };
-      const index = draft.findIndex(
-        (tag) => tag.normalizedName > normalizedName,
-      );
-      if (index === -1) draft.push(temp);
-      else draft.splice(index, 0, temp);
+      draft.push(temp);
     });
-    setSelected(tempId);
     try {
       const created = yield createTagMutation({
         workspaceId,
@@ -143,7 +158,6 @@ export default function Tags() {
         const temp = draft.find((tag) => tag._id === tempId);
         if (temp) Object.assign(temp, created);
       });
-      setSelected(created._id);
       try {
         yield until(
           () =>
@@ -155,78 +169,59 @@ export default function Tags() {
         // Confirmation timed out; the live subscription still lands the row.
       }
       return true;
-    } catch (reason) {
+    } catch {
       identity.reject(tempId);
-      setError(toError(reason).message);
+      setError("Could not create this tag. Check the name and try again.");
       return false;
     }
   });
-  const inlineTag = createInlineCreate((name) => createTag(name));
-  const [menuPos, setMenuPos] = createSignal({ top: 0, left: 0 });
-  const toggleMenu = (tagId: string, event: MouseEvent) => {
-    if (tagId.startsWith("temp-")) return;
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    setMenuPos({
-      top: rect.bottom + 6,
-      left: Math.max(8, Math.min(rect.right - 160, window.innerWidth - 168)),
-    });
-    setMenuFor((current) => (current === tagId ? null : tagId));
-  };
-  const tagMenu = (tag: TagWithCount) => (
-    <div
-      class="tag-pill-menu"
-      role="menu"
-      aria-label={`Actions for ${tag.name}`}
-      style={{ top: `${menuPos().top}px`, left: `${menuPos().left}px` }}
-    >
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          setMenuFor(null);
-          beginRename(tag._id, tag.name);
-        }}
-      >
-        <Icon name="edit" size={14} /> Rename
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        class="danger"
-        disabled={tag.itemCount > 0}
-        title={
-          tag.itemCount > 0
-            ? "Remove this Tag from its Items first"
-            : "Delete unused Tag"
-        }
-        onClick={() => {
-          setMenuFor(null);
-          void remove(tag._id);
-        }}
-      >
-        <Icon name="trash" size={14} /> Delete
-      </button>
-    </div>
+  const inlineTag = createInlineCreate(async (name) => {
+    const issue = validate(name);
+    setError(issue);
+    if (issue) return false;
+    const tempId = `temp-${nanoid()}` as Id<"tags">;
+    const key = workspaces.state.activeWorkspaceId + "/" + tempId;
+    const previous = selected();
+    setSelected(key);
+    flush();
+    const saved = await createTag(name, tempId);
+    if (!saved) {
+      setSelected((value) => (value === key ? previous : value));
+    }
+    return saved;
+  }, () => workspaces.state.activeWorkspaceId ?? "", "tags");
+  const tagMenu = (tag: TagWithCount, triggerClass: string) => (
+    <ActionMenu
+      label={`Tag actions for ${tag.name}`}
+      triggerClass={triggerClass}
+      disabled={tag._id.startsWith("temp-")}
+      actions={[
+        { label: "Rename", icon: "edit", onSelect: () => beginRename(tag._id, tag.name) },
+        {
+          label: "Delete", icon: "trash", danger: true,
+          disabled: tag.itemCount > 0,
+          reason: "Remove this tag from its items first.",
+          onSelect: () => void remove(tag._id),
+        },
+      ]}
+    />
   );
 
   return (
     <section class="organization-page">
+      <FailedCaptures queue={inlineTag.failures} scope={() => workspaces.state.activeWorkspaceId ?? ""} label={(name) => name} retry={inlineTag.retry} />
       <header class="organization-header">
         <div>
           <h2>Tags</h2>
           <p class="organization-subtitle">Choose a tag to see its items</p>
         </div>
       </header>
-      <Show when={menuFor()}>
-        <button
-          type="button"
-          class="tag-menu-backdrop"
-          aria-label="Close tag actions"
-          onClick={() => setMenuFor(null)}
-        />
-      </Show>
       <Show when={error()}>
-        {(message) => <Notice tone="error">{message()}</Notice>}
+        {(message) => (
+          <Notice tone="error" onDismiss={() => setError(null)}>
+            {message()}
+          </Notice>
+        )}
       </Show>
       <LoadingRegion
         ready={source.ready()}
@@ -250,7 +245,13 @@ export default function Tags() {
                         <button
                           type="button"
                           class="tag-pill__main"
-                          onClick={() => setSelected(tag()._id)}
+                          aria-pressed={
+                            selectedTag()?._id === tag()._id ? "true" : "false"
+                          }
+                          onClick={() => {
+                            setSelected(identity.key(tag()));
+                            setError(null);
+                          }}
                         >
                           <span class="tag-pill__hash">#</span>
                           <span class="tag-pill__name">{tag().name}</span>
@@ -259,20 +260,7 @@ export default function Tags() {
                           </span>
                         </button>
                         <Show when={isOwner()}>
-                          <button
-                            type="button"
-                            class="tag-pill__overflow"
-                            aria-label={`Tag actions for ${tag().name}`}
-                            aria-expanded={
-                              menuFor() === tag()._id ? "true" : "false"
-                            }
-                            onClick={(event) => toggleMenu(tag()._id, event)}
-                          >
-                            <Icon name="more" size={15} />
-                          </button>
-                          <Show when={menuFor() === tag()._id}>
-                            {tagMenu(tag())}
-                          </Show>
+                          {tagMenu(tag(), "tag-pill__overflow")}
                         </Show>
                       </>
                     }
@@ -284,14 +272,19 @@ export default function Tags() {
                         void saveRename(tag()._id);
                       }}
                       onKeyDown={(event) => {
-                        if (event.key === "Escape") setEditing(null);
+                        if (event.key === "Escape") {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setEditing(null);
+                          setError(null);
+                        }
                       }}
                     >
                       <span class="tag-pill__hash">#</span>
                       <input
                         value={name()}
                         maxlength="40"
-                        autofocus
+                        ref={(el) => queueMicrotask(() => el.focus())}
                         onInput={(event) => setName(event.currentTarget.value)}
                         aria-label={`Rename ${tag().name}`}
                       />
@@ -319,7 +312,10 @@ export default function Tags() {
                 <form
                   class="tag-pill tag-inline-create"
                   onSubmit={inlineTag.submit}
-                  onKeyDown={inlineTag.onKeyDown}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setError(null);
+                    inlineTag.onKeyDown(event);
+                  }}
                 >
                   <span class="tag-pill__hash">#</span>
                   <input
@@ -327,15 +323,16 @@ export default function Tags() {
                     value={inlineTag.name()}
                     maxlength="40"
                     aria-label="New Tag name"
-                    onInput={(event) =>
-                      inlineTag.setName(event.currentTarget.value)
-                    }
+                    onInput={(event) => {
+                      setError(null);
+                      inlineTag.setName(event.currentTarget.value);
+                    }}
                   />
                 </form>
               </Show>
             </Show>
           </div>
-          <div class="tag-results item-table-shell">
+          <div class="tag-results">
             <div class="tag-result-heading">
               <div class="tag-result-title">
                 <h3>#{selectedTag()?.name ?? "Select a Tag"}</h3>
@@ -343,20 +340,7 @@ export default function Tags() {
                   {(tag) => (
                     <Show when={isOwner()}>
                       <span class="tag-heading-menu-wrap">
-                        <button
-                          type="button"
-                          class="tag-heading-overflow"
-                          aria-label={`Tag actions for ${tag().name}`}
-                          aria-expanded={
-                            menuFor() === tag()._id ? "true" : "false"
-                          }
-                          onClick={(event) => toggleMenu(tag()._id, event)}
-                        >
-                          <Icon name="more" size={16} />
-                        </button>
-                        <Show when={menuFor() === tag()._id}>
-                          {tagMenu(tag())}
-                        </Show>
+                        {tagMenu(tag(), "tag-heading-overflow")}
                       </span>
                     </Show>
                   )}
@@ -370,13 +354,12 @@ export default function Tags() {
                 <p class="search-empty">No active Items use this Tag.</p>
               }
             >
-              <ItemTableHeader />
-              <div class="area-product-list">
+              <ItemTable label="Tagged items">
                 <For each={taggedItems()} keyed={items.key}>
                   {(item) => (
                     <section
                       data-motion-key={items.key(item())}
-                      class="area-family"
+                      role="presentation" class="area-family"
                     >
                       <ItemTableRow
                         item={item()}
@@ -388,7 +371,7 @@ export default function Tags() {
                     </section>
                   )}
                 </For>
-              </div>
+              </ItemTable>
             </Show>
           </div>
         </div>

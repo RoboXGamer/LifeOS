@@ -92,6 +92,14 @@ Archiving an Area does not rewrite each Item's individual archive state. Active
 queries hide every Item belonging to an archived Area. Restoring the Area
 therefore restores its exact previous combination of active and archived Items.
 
+Personal Areas offer Table, Board and Calendar views of the same Items.
+Table is the default for a new Area. The browser remembers each Area’s last
+view. Task lanes remain configurable per Area. Notes, Events,
+Expenses, and Income appear on the same board without acquiring Task statuses.
+Parent and child Items remain visible across lanes. Modules and Cycles are not
+V1 concepts. Existing deployments require the staged cleanup in
+[the migration guide](./docs/remove-groups-migration.md).
+
 Permanent deletion is available only from Archive. Deleting an Area permanently
 deletes its Items and Item-tag relationships. The confirmation displays the
 affected count and requires typing the Area name.
@@ -119,8 +127,8 @@ priority, description, tags, and a single-level parent. Priority runs from `1`
 
 ## Inbox
 
-Inbox is a global panel available on every `/app` page through the sidebar
-button or the `Ctrl/Cmd+Space` shortcut.
+Inbox is a global panel available on every `/app` page through the navigation
+button.
 
 Quick capture requires only a title and creates an Item with `areaId: null` and
 no required type. The panel lists active top-level Items with no Area.
@@ -176,11 +184,9 @@ accounts under `/app`, which redirects to `/app/areas`.
 - `/app/areas`
 - `/app/areas/:areaId`
 - `/app/areas/:areaId/calendar`
-- `/app/today`
-- `/app/upcoming`
+- `/app/agenda`
 - `/app/tags`
 - `/app/archive`
-- `/app/search`, also reachable through the `Ctrl/Cmd+K` Search panel
 - `/app/login`, with account access from the sidebar avatar menu
 
 The sidebar avatar menu holds account and Workspace controls. Preserve the
@@ -196,8 +202,10 @@ Every Item view uses one context-preserving inspector.
 /app/today?mode=create&date=2026-12-02
 ```
 
-On desktop and tablet it is a right-side inspector over the current context. On
-mobile it becomes a full-screen sheet. Closing or using browser Back restores
+At 1060px and wider, Inbox and the inspector dock on opposite sides of the
+workspace. The inspector arrow collapses and reopens it without losing edits.
+Expand opens a larger dialog. Below 1060px the inspector opens as a sheet,
+using the full width on small screens. Closing or using browser Back restores
 the underlying page. The same inspector handles view, create, edit, archived,
 and child creation states.
 
@@ -205,12 +213,9 @@ and child creation states.
 
 - **Areas:** active Areas and Area detail.
 - **Area calendar:** dated Items in one Area.
-- **Today:** active Items of every type dated today in the user's local time.
-  Completed Tasks remain visible. The progress indicator counts Tasks only.
-- **Upcoming:** future dated Tasks and Events grouped by date.
-- **Search:** the active Workspace's Items by title, description, type, tags,
-  and Area. The full route combines indexed title search with matches from
-  loaded active Items.
+- **Agenda:** dated Items grouped by date, including overdue open Tasks.
+- **Retrieval:** filter Items within an Area, browse by Tag, or use Agenda and
+  the Area calendar for dated Items. Unorganized Items remain in Inbox.
 - **Tags:** Workspace tags and Items associated with a selected tag.
 - **Archive:** archived Items, Areas, and Workspaces, with restore and guarded
   permanent deletion.
@@ -261,7 +266,6 @@ to seed, reset, or administrative functions.
 - dependency graphs;
 - grandchildren or unlimited nesting;
 - custom databases and custom workflows;
-- Kanban systems;
 - time tracking;
 - inventory, CRM, or finance reporting;
 - external calendar synchronization;

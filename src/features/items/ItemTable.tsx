@@ -1,25 +1,44 @@
-import { Show } from "solid-js";
+import { TaskActions } from "./TaskActions";
+import { ItemPriorityBadge, ItemStatusBadge } from "./ItemBadges";
+import { TaskCompletion } from "./TaskCompletion";
+import { Show, type ParentProps } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon } from "../../Icon";
 import { Badge } from "../../components/ui";
 import { useItems, type ItemView } from "./context";
-import {
-  dueDateLabel,
-  itemIcon,
-  itemStatusLabel,
-  priorityLabel,
-} from "./types";
-import "../../pages/AreaDetail.css";
+import { dueDateLabel, itemIcon } from "./types";
+import "./ItemTable.css";
+
+export function ItemTable(props: ParentProps<{ label: string }>) {
+  return (
+    <div class="item-table-shell" role="table" aria-label={props.label}>
+      <ItemTableHeader />
+      <div class="area-product-list" role="rowgroup">
+        {props.children}
+      </div>
+    </div>
+  );
+}
 
 export function ItemTableHeader() {
   return (
-    <div class="area-table-head">
-      <span>Title</span>
-      <span class="area-col-type">Type</span>
-      <span class="area-col-status">Status</span>
-      <span class="area-col-priority">Priority</span>
-      <span class="area-col-due">Due date</span>
-      <span class="area-col-tags">Tags</span>
+    <div role="row" class="area-table-head">
+      <span role="columnheader">Title</span>
+      <span role="columnheader" class="area-col-type">
+        Type
+      </span>
+      <span role="columnheader" class="area-col-status">
+        Status
+      </span>
+      <span role="columnheader" class="area-col-priority">
+        Priority
+      </span>
+      <span role="columnheader" class="area-col-due">
+        Due date
+      </span>
+      <span role="columnheader" class="area-col-tags">
+        Tags
+      </span>
     </div>
   );
 }
@@ -34,11 +53,11 @@ export function ItemTableRow(props: {
   onToggleTask: (itemId: Id<"items">, done: boolean) => void;
 }) {
   const items = useItems();
-  const status = () => itemStatusLabel(props.item);
 
   return (
     <div
       data-motion-key={items.key(props.item)}
+      role="row"
       data-drag-item={props.item._id}
       draggable={
         props.item.parentId || props.item._id.startsWith("temp-")
@@ -46,17 +65,11 @@ export function ItemTableRow(props: {
           : "true"
       }
       class={["area-table-row", { "is-child": !!props.isChild }]}
-      role="button"
-      tabindex={0}
-      onClick={() => props.onOpen(props.item._id)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          props.onOpen(props.item._id);
-        }
+      onClick={() => {
+        if (!props.item._id.startsWith("temp-")) props.onOpen(props.item._id);
       }}
     >
-      <div class="area-row-title">
+      <div role="cell" class="area-row-title">
         <Show when={props.isChild}>
           <span class="area-child-branch" aria-hidden="true" />
         </Show>
@@ -91,33 +104,23 @@ export function ItemTableRow(props: {
             </span>
           }
         >
-          <button
-            type="button"
-            class={[
-              "area-row-check",
-              { checked: props.item.status === "Done" },
-            ]}
-            aria-label={
-              props.item.status === "Done"
-                ? "Mark task incomplete"
-                : props.item.sharedCompletion
-                  ? "Open shared Task assignments"
-                  : "Complete task"
+          <TaskCompletion
+            title={props.item.title}
+            done={props.item.status === "Done"}
+            disabled={props.item._id.startsWith("temp-")}
+            onToggle={(done) => props.onToggleTask(props.item._id, done)}
+            onAssignments={
+              props.item.sharedCompletion
+                ? () => props.onOpen(props.item._id)
+                : undefined
             }
-            onClick={(event) => {
-              event.stopPropagation();
-              if (props.item.sharedCompletion) props.onOpen(props.item._id);
-              else
-                props.onToggleTask(
-                  props.item._id,
-                  props.item.status !== "Done",
-                );
-            }}
-          >
-            <Show when={props.item.status === "Done"}>✓</Show>
-          </button>
+          />
         </Show>
-        <span class="area-row-title-copy">
+        <button
+          type="button"
+          class="area-row-title-copy"
+          disabled={props.item._id.startsWith("temp-")}
+        >
           <strong class={{ completed: props.item.status === "Done" }}>
             {props.item.title}
           </strong>
@@ -127,53 +130,28 @@ export function ItemTableRow(props: {
               {(label) => <> · {label()}</>}
             </Show>
           </span>
-        </span>
+        </button>
+        <TaskActions item={props.item} />
       </div>
-      <Badge tone="neutral" class="area-col-type">
-        {props.item.type ?? "Item"}
-      </Badge>
-      <span class="area-col-status">
-        <Show when={status()} fallback={<span class="area-muted">—</span>}>
-          {(label) => (
-            <Badge
-              tone={
-                label() === "Done"
-                  ? "success"
-                  : label() === "In Progress"
-                    ? "brand"
-                    : label() === "Spent" || label() === "Received"
-                      ? "success"
-                      : "neutral"
-              }
-            >
-              {label()}
-            </Badge>
-          )}
-        </Show>
+      <span role="cell" class="area-col-type">
+        <Badge tone="neutral">{props.item.type ?? "Item"}</Badge>
       </span>
-      <Show
-        when={priorityLabel(props.item.priority)}
-        fallback={<span class="area-col-priority area-muted">—</span>}
-      >
-        {(label) => (
-          <Badge
-            class="area-col-priority"
-            tone={
-              label() === "High"
-                ? "danger"
-                : label() === "Medium"
-                  ? "warning"
-                  : "success"
-            }
-          >
-            {label()}
-          </Badge>
-        )}
-      </Show>
-      <span class="area-col-due area-date-cell">
+      <span role="cell" class="area-col-status">
+        <ItemStatusBadge
+          item={props.item}
+          fallback={<span class="area-muted">—</span>}
+        />
+      </span>
+      <span role="cell" class="area-col-priority">
+        <ItemPriorityBadge
+          item={props.item}
+          fallback={<span class="area-muted">—</span>}
+        />
+      </span>
+      <span role="cell" class="area-col-due area-date-cell">
         {dueDateLabel(props.item.dueDate) ?? "—"}
       </span>
-      <span class="area-col-tags area-row-tags">
+      <span role="cell" class="area-col-tags area-row-tags">
         <Show
           when={props.item.tags.length > 0}
           fallback={<span class="area-muted">—</span>}

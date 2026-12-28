@@ -1,47 +1,9 @@
-.item-inspector-backdrop {
-  position: fixed;
-  z-index: var(--z-inspector);
-  inset: 0;
-  background: rgb(23 27 49 / 18%);
-  backdrop-filter: blur(2px);
-}
-
 .item-inspector {
-  position: absolute;
-  inset: 8px 8px 8px auto;
-  width: min(430px, calc(100vw - 24px));
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 82%);
-  border-radius: var(--radius-xl);
+  min-width: 0;
   background: var(--color-surface-solid);
-  box-shadow: -16px 20px 70px rgb(25 29 58 / 24%);
-}
-
-@media (min-width: 681px) {
-  .item-inspector-backdrop {
-    position: relative;
-    z-index: auto;
-    grid-column: 4;
-    grid-row: 1;
-    min-width: 0;
-    overflow: hidden;
-    background: transparent;
-    backdrop-filter: none;
-  }
-
-  .item-inspector {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-left: 1px solid var(--color-border);
-    border-radius: 0;
-    box-shadow: none;
-    animation: none;
-  }
+  container-type: inline-size;
 }
 
 .inspector-header {
@@ -74,7 +36,7 @@
 .inspector-header small {
   display: block;
   color: var(--color-purple);
-  font-size: var(--font-size-2xs);
+  font: var(--type-meta);
   font-weight: var(--font-weight-bold);
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -82,7 +44,7 @@
 
 .inspector-header h2 {
   overflow: hidden;
-  font-size: 0.95rem;
+  font: var(--type-panel);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -95,16 +57,37 @@
 }
 
 .item-form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.item-form-fields {
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
   display: grid;
   align-content: start;
   gap: 14px;
   padding: 17px 18px 20px;
 }
+.item-create-more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-support);
+  cursor: pointer;
+}
+.item-create-more input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-brand);
+}
 
 .item-description > span,
 .item-children header span {
   color: hsl(225 15% 38%);
-  font-size: 0.66rem;
+  font: var(--type-support);
   font-weight: var(--font-weight-bold);
 }
 
@@ -114,20 +97,22 @@
 
 .item-form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .field-note {
   color: hsl(225 12% 50%);
-  font-size: var(--font-size-2xs);
+  font: var(--type-support);
 }
 
 .item-form footer {
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
   gap: 8px;
-  padding-top: 5px;
+  border-top: 1px solid var(--color-border);
+  padding: 12px 18px max(12px, env(safe-area-inset-bottom));
 }
 
 .item-view {
@@ -135,6 +120,14 @@
   flex-direction: column;
   gap: 17px;
   padding: 18px;
+}
+
+.item-view > .area-type-tabs {
+  flex: none;
+}
+.item-view > .area-type-tabs button {
+  min-height: 32px;
+  font-size: 12px;
 }
 
 .item-view-title {
@@ -343,30 +336,18 @@
 }
 
 @media (max-width: 680px) {
-  .item-inspector-backdrop {
-    z-index: var(--z-modal);
-    background: rgb(23 27 49 / 24%);
-  }
-
-  .item-inspector {
-    inset: 0;
-    width: 100%;
-    border: 0;
-    border-radius: 0;
-  }
-
   .inspector-header {
     padding: max(14px, env(safe-area-inset-top)) 14px 14px;
   }
 
-  .item-form,
+  .item-form-fields,
   .item-view {
     padding-inline: 14px;
     padding-bottom: max(18px, env(safe-area-inset-bottom));
   }
 }
 
-@media (max-width: 390px) {
+@container (max-width: 325px) {
   .item-form-grid {
     grid-template-columns: 1fr;
   }
@@ -410,5 +391,53 @@
   border: none;
   border-radius: 6px;
   color: var(--color-brand);
+  background: var(--color-brand-soft);
+}
+.item-links {
+  font-size: 13px;
+  min-width: 0;
+}
+.item-links summary {
+  cursor: pointer;
+  color: var(--color-brand);
+  padding-block: 8px;
+}
+.item-links :is(form, div) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-block: 8px;
+}
+.item-links :is(input, select, button) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: white;
+  color: inherit;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.item-links :is(input, select[name="target"]) {
+  flex: 1;
+}
+.item-links button {
+  color: var(--color-brand);
+}
+.item-links [role="alert"] {
+  color: var(--color-danger);
+}
+
+.expand-item {
+  position: absolute;
+  top: 19px;
+  right: 61px;
+  background: transparent;
+}
+.item-inspector:has(.expand-item) .inspector-header > div {
+  margin-right: 43px;
+}
+.expand-item:hover {
   background: var(--color-brand-soft);
 }

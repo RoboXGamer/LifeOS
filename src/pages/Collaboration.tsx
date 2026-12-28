@@ -1,3 +1,4 @@
+import { Notice } from "../components/ui/Notice";
 import { PendingRegion } from "../components/ui";
 import { RetainedShow } from "../components/ui";
 import {
@@ -71,9 +72,9 @@ export default function Collaboration() {
     <section class="collaboration-page">
       <Errored
         fallback={(error) => (
-          <p class="collab-error" role="alert">
+          <Notice >
             {toError(error()).message}
-          </p>
+          </Notice>
         )}
       >
         <Loading fallback={<PendingRegion />}>

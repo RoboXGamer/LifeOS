@@ -1,9 +1,9 @@
 import {
-  createEffect,
   createSignal,
   For,
   Errored,
   Loading,
+  Show,
   onSettled,
   type ParentProps,
 } from "solid-js";
@@ -16,17 +16,16 @@ import { ItemProvider } from "./features/items/context";
 import { InboxPanel } from "./features/items/InboxPanel";
 import { useItemDrop } from "./features/items/ItemDrop";
 import { ItemInspector } from "./features/items/ItemInspector";
-import { SearchPanel } from "./features/items/SearchPanel";
-import { useItemPanelRoute } from "./features/items/routing";
+import { InspectorCollapsed, useItemPanelRoute } from "./features/items/routing";
 import {
   LoadingRegion,
+  Modal,
   Skeleton,
   PendingRegion,
   Notice,
 } from "./components/ui";
 import { mountMotionEnvironment } from "./components/ui/motion/engine";
 import { attachMotionSurface } from "./components/ui/motion/list";
-import { createPresence } from "./components/ui/motion/presence";
 import { useItems } from "./features/items/context";
 import { useWorkspaces } from "./features/workspaces/context";
 import { AuthProvider } from "./auth/context";
@@ -38,17 +37,22 @@ const navItems = [
 ] as const;
 
 function App(props: RouteSectionProps) {
+  const collapsed = createSignal(false);
   return (
     <AuthProvider>
       <Loading fallback={<PendingRegion variant="panel" count={1} />}>
         <Errored
-          fallback={(reason) => (
-            <Notice tone="error">{String(reason())}</Notice>
+          fallback={() => (
+            <Notice tone="error">
+              Could not load this view. Check your connection and try again.
+            </Notice>
           )}
         >
           <WorkspaceProvider>
             <ItemProvider>
-              <AppShell>{props.children}</AppShell>
+              <InspectorCollapsed value={collapsed}>
+                <AppShell>{props.children}</AppShell>
+              </InspectorCollapsed>
             </ItemProvider>
           </WorkspaceProvider>
         </Errored>
@@ -60,20 +64,29 @@ function App(props: RouteSectionProps) {
 function AppShell(props: ParentProps) {
   const drag = useItemDrop();
   const desktopMedia = window.matchMedia("(min-width: 681px)");
+  const inspectorMedia = window.matchMedia("(min-width: 1060px)");
+  const [canDockInspector, setCanDockInspector] = createSignal(
+    inspectorMedia.matches,
+  );
   const [desktopShell, setDesktopShell] = createSignal(desktopMedia.matches);
-  const desktopInboxOpen =
-    desktopMedia.matches &&
-    localStorage.getItem("life-os-inbox-collapsed") !== "true";
-  const [inboxOpen, toggleInbox] = createSignal(desktopInboxOpen);
-  const [searchOpen, setSearchOpen] = createSignal(false);
+  const [desktopInbox, setDesktopInbox] = createSignal(
+    localStorage.getItem("life-os-inbox-collapsed") !== "true",
+  );
+  const [mobileInbox, setMobileInbox] = createSignal(false);
+  const inboxOpen = () => (desktopShell() ? desktopInbox() : mobileInbox());
+  const toggleInbox = (open: boolean) => {
+    if (!desktopShell()) return setMobileInbox(open);
+    setDesktopInbox(open);
+    localStorage.setItem("life-os-inbox-collapsed", String(!open));
+  };
+  const [helpOpen, setHelpOpen] = createSignal(false);
   const location = useLocation();
   const itemPanel = useItemPanelRoute();
   const items = useItems(),
     workspaces = useWorkspaces();
-  const inboxPresence = createPresence(inboxOpen, -1);
-  const [inspectorPresent, setInspectorPresent] = createSignal(false);
   let main!: HTMLElement;
   let inboxHost!: HTMLDivElement;
+  let inboxTrigger!: HTMLButtonElement;
   const inspectorOpen = () => !!location.query.mode;
   const navActive = (id: (typeof navItems)[number]["id"]) =>
     id === "areas"
@@ -82,27 +95,12 @@ function AppShell(props: ParentProps) {
   const closeInbox = (returnFocus = true) => {
     toggleInbox(false);
     if (returnFocus) {
-      queueMicrotask(() =>
-        document
-          .querySelector<HTMLButtonElement>('button[aria-label="Inbox"]')
-          ?.focus(),
-      );
+      queueMicrotask(() => inboxTrigger.focus());
     }
-  };
-  const closeSearch = () => {
-    setSearchOpen(false);
-  };
-  const openSearch = () => {
-    if (window.matchMedia("(max-width: 680px)").matches) closeInbox(false);
-    setSearchOpen(true);
   };
   const toggleInboxPanel = () => {
     const open = !inboxOpen();
-    if (
-      open &&
-      inspectorOpen() &&
-      window.matchMedia("(max-width: 680px)").matches
-    ) {
+    if (open && inspectorOpen() && !desktopShell()) {
       itemPanel.close();
     }
     toggleInbox(open);
@@ -111,38 +109,47 @@ function AppShell(props: ParentProps) {
     if (!desktopShell()) closeInbox(false);
   };
 
-  createEffect(
-    () => ({
-      open: inboxOpen(),
-      desktop: desktopShell(),
-    }),
-    ({ open, desktop }) => {
-      if (desktop) {
-        localStorage.setItem("life-os-inbox-collapsed", String(!open));
-      }
-    },
-  );
-
   onSettled(() => {
     const disposeEnvironment = mountMotionEnvironment();
     const disposeLists = attachMotionSurface(main);
     const disposeInbox = attachMotionSurface(inboxHost);
-    const openInbox = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    const shortcuts = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing) return;
+      if (
+        event.key !== "?" ||
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], :popover-open',
+        )
+      )
+        return;
+      if (
+        desktopShell() &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !(event.target as HTMLElement)?.closest?.(
+          "input,textarea,select,[contenteditable=true]",
+        )
+      ) {
         event.preventDefault();
-        openSearch();
+        setHelpOpen(true);
       }
-      if (event.key === "Escape" && searchOpen()) closeSearch();
     };
-    window.addEventListener("keydown", openInbox);
-    const updateShellMode = (event: MediaQueryListEvent) =>
+    window.addEventListener("keydown", shortcuts);
+    const updateShellMode = (event: MediaQueryListEvent) => {
+      setMobileInbox(false);
+      setHelpOpen(false);
       setDesktopShell(event.matches);
+    };
+    const updateInspector = () => setCanDockInspector(inspectorMedia.matches);
+    inspectorMedia.addEventListener("change", updateInspector);
     desktopMedia.addEventListener("change", updateShellMode);
     return () => {
       disposeEnvironment();
       disposeLists();
       disposeInbox();
-      window.removeEventListener("keydown", openInbox);
+      window.removeEventListener("keydown", shortcuts);
+      inspectorMedia.removeEventListener("change", updateInspector);
       desktopMedia.removeEventListener("change", updateShellMode);
     };
   });
@@ -155,21 +162,18 @@ function AppShell(props: ParentProps) {
         onDragOver={drag.over}
         onDragEnd={drag.clear}
         onDrop={drag.drop}
-        class={{
-          "inbox-open": inboxPresence.present(),
-          "inspector-open": inspectorPresent(),
-        }}
       >
         <drag.Targets />
         <aside class="sidebar">
-          <span />
-          <nav class="nav-items">
+          <nav class="nav-items" aria-label="Main">
             <button
-              class={["nav-button", { active: inboxOpen() }]}
+              class="nav-button"
+              ref={inboxTrigger}
               aria-label="Inbox"
+              aria-controls="inbox-panel"
               data-drop-area="inbox"
               aria-expanded={inboxOpen() ? "true" : "false"}
-              title="Inbox"
+              title={inboxOpen() ? "Collapse Inbox" : "Open Inbox"}
               onClick={toggleInboxPanel}
             >
               <Icon name="inbox" size={22} />
@@ -179,6 +183,7 @@ function AppShell(props: ParentProps) {
               {(item) => (
                 <a
                   class={[`nav-button${navActive(item.id) ? " active" : ""}`]}
+                  aria-current={navActive(item.id) ? "page" : undefined}
                   aria-label={item.label}
                   title={item.label}
                   href={`/app/${item.id}`}
@@ -191,25 +196,18 @@ function AppShell(props: ParentProps) {
           </nav>
           <WorkspaceMenu />
         </aside>
-        <div
-          ref={(el) => {
-            inboxHost = el;
-            inboxPresence.ref(el);
-          }}
-          data-drop-area="inbox"
-          class={["inbox-host", { open: inboxPresence.present() }]}
-          inert={!inboxOpen()}
-        >
-          <InboxPanel
-            open={inboxOpen()}
-            docked={desktopShell()}
-            onClose={closeInbox}
-          />
-        </div>
+        <InboxPanel
+          hostRef={(el) => (inboxHost = el)}
+          open={inboxOpen()}
+          docked={desktopShell()}
+          onClose={closeInbox}
+        />
         <main class="main" ref={main}>
           <Errored
-            fallback={(reason) => (
-              <Notice tone="error">{String(reason())}</Notice>
+            fallback={() => (
+              <Notice tone="error">
+                Could not load this view. Check your connection and try again.
+              </Notice>
             )}
           >
             <Loading fallback={<PendingRegion />}>
@@ -222,12 +220,39 @@ function AppShell(props: ParentProps) {
             </Loading>
           </Errored>
         </main>
-        <ItemInspector
-          docked={desktopShell()}
-          onPresenceChange={setInspectorPresent}
-        />
-        <div id="area-inspector-host" class="area-inspector-host" />
-        <SearchPanel open={searchOpen()} onClose={closeSearch} />
+        <ItemInspector docked={canDockInspector()} />
+        <Modal
+          open={helpOpen()}
+          onOpenChange={setHelpOpen}
+          title="Keyboard shortcuts"
+          showCloseButton
+          class="shortcut-help"
+        >
+          <dl>
+            <Show when={canDockInspector()}>
+              <dt>Expand or dock item details</dt>
+              <dd>
+                <kbd>Ctrl / ⌘ O</kbd>
+              </dd>
+            </Show>
+            <dt>Move a focused board task</dt>
+            <dd>
+              <kbd>Alt ← / →</kbd>
+            </dd>
+            <dt>Complete a focused board task</dt>
+            <dd>
+              <kbd>Alt Enter</kbd>
+            </dd>
+            <dt>Bold or italic in a description</dt>
+            <dd>
+              <kbd>Ctrl / ⌘ B or I</kbd>
+            </dd>
+            <dt>Close the current panel or dialog</dt>
+            <dd>
+              <kbd>Esc</kbd>
+            </dd>
+          </dl>
+        </Modal>
       </div>
     </>
   );

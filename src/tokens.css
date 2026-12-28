@@ -8,7 +8,7 @@
   /* Color */
   --color-bg-page: hsl(228 56% 98%);
   --color-text: hsl(230 55% 15%);
-  --color-text-muted: hsl(225 12% 49%);
+  --color-text-muted: hsl(225 15% 39%);
   --color-surface: rgb(255 255 255 / 80%);
   --color-surface-solid: #fff;
   --color-surface-input: hsl(228 45% 99%);
@@ -21,6 +21,10 @@
   --color-purple-foreground: #fff;
   --color-brand-soft: hsl(248 75% 96%);
   --color-brand-softer: hsl(248 75% 97%);
+  --color-focus: #5039d6;
+  --color-control-border: #858ba0;
+  --color-selected: var(--color-brand-soft);
+  --color-selected-text: #4834bf;
   --color-danger: #a52e46;
   --color-danger-bg: #fff2f5;
   --color-danger-bg-soft: #fff0f3;
@@ -47,6 +51,11 @@
   --space-6: 24px;
   --space-7: 32px;
   --space-8: 40px;
+  --control-height: 40px;
+  --control-compact: 32px;
+  --control-touch: 44px;
+  --focus-ring: 2px solid var(--color-focus);
+  --focus-gap: 2px;
 
   /* Radius */
   --radius-xs: 6px;
@@ -59,7 +68,6 @@
   /* Shadow */
   --shadow-xs: 0 3px 9px rgb(31 36 68 / 8%);
   --shadow-sm: 0 5px 16px rgb(36 42 76 / 4%);
-  --shadow-button: 0 8px 20px rgb(90 69 229 / 18%);
   --shadow-dialog: 0 26px 80px rgb(27 31 58 / 25%);
 
   /* Type */
@@ -74,6 +82,14 @@
   --font-weight-semibold: 650;
   --font-weight-strong: 700;
   --font-weight-bold: 750;
+  --type-page: 650 1.5rem/2rem var(--font-family-sans);
+  --type-panel: 650 1.125rem/1.5rem var(--font-family-sans);
+  --type-section: 650 0.9375rem/1.25rem var(--font-family-sans);
+  --type-body: 400 0.875rem/1.25rem var(--font-family-sans);
+  --type-action: 600 0.875rem/1.25rem var(--font-family-sans);
+  --type-support: 400 0.8125rem/1.125rem var(--font-family-sans);
+  --type-meta: 500 0.75rem/1rem var(--font-family-sans);
+  --type-entry: var(--type-body);
 
   /* Motion */
   --duration-fast: 120ms;
@@ -108,4 +124,16 @@
   --z-nav: 80;
   --z-modal: 90;
   --z-search: 100;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-height: var(--control-touch);
+    --control-compact: var(--control-touch);
+    --type-entry: 400 1rem/1.5rem var(--font-family-sans);
+  }
+}
+
+@media (forced-colors: active) {
+  :root { --color-focus: Highlight; }
 }

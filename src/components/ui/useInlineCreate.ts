@@ -1,4 +1,5 @@
-import { createSignal } from "solid-js";
+import { createEffect, createSignal, flush, type Accessor } from "solid-js";
+import { createFailedCaptures } from "./failedCaptures";
 
 /**
  * Shared state machine for inline-create cards:
@@ -9,10 +10,18 @@ import { createSignal } from "solid-js";
  */
 export function createInlineCreate(
   onCreate: (name: string) => Promise<boolean>,
+  scope: Accessor<string>,
+  kind: string,
 ) {
+  const failures = createFailedCaptures<string>(scope, kind);
   const [open, setOpen] = createSignal(false);
   const [name, setName] = createSignal("");
-  let input!: HTMLInputElement;
+  createEffect(scope, (current, previous) => {
+    if (!previous || current === previous) return;
+    if (name().trim()) failures.add(previous, name().trim());
+    setName("");
+    setOpen(false);
+  });
   let addButton!: HTMLButtonElement;
 
   const openCreate = () => setOpen(true);
@@ -34,15 +43,14 @@ export function createInlineCreate(
     event.preventDefault();
     const trimmed = name().trim();
     if (!trimmed) return;
+    const workspace = scope();
     setOpen(false);
+    setName("");
+    // Remove the draft before the optimistic row is inserted. Otherwise
+    // Solid can hold the draft open until the create action resolves.
+    flush();
     const saved = await onCreate(trimmed);
-    if (saved) {
-      setName("");
-    } else {
-      setName(trimmed);
-      setOpen(true);
-      queueMicrotask(() => input?.focus());
-    }
+    if (!saved) failures.add(workspace, trimmed);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -53,7 +61,6 @@ export function createInlineCreate(
   };
 
   const inputRef = (element: HTMLInputElement) => {
-    input = element;
     queueMicrotask(() => element.focus());
   };
 
@@ -72,5 +79,7 @@ export function createInlineCreate(
     onBlur,
     inputRef,
     addButtonRef,
+    failures,
+    retry: onCreate,
   };
 }

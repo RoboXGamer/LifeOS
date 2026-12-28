@@ -1,3 +1,4 @@
+import { Notice } from "../../components/ui/Notice";
 import { createSignal, onSettled, Show, type ParentProps } from "solid-js";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
@@ -54,14 +55,14 @@ export function Feedback(props: {
   return (
     <>
       <Show when={props.operations.error()}>
-        <p class="collab-error" role="alert">
+        <Notice >
           {props.operations.error()}
-        </p>
+        </Notice>
       </Show>
       <Show when={props.operations.notice()}>
-        <p ref={feedbackRef} class="collab-notice" role="status">
+        <Notice ref={feedbackRef} tone="success">
           {props.operations.notice()}
-        </p>
+        </Notice>
       </Show>
     </>
   );

@@ -1,3 +1,4 @@
+import { TaskCompletion } from "../features/items/TaskCompletion";
 import { PendingRegion } from "../components/ui";
 import {
   For,
@@ -47,58 +48,77 @@ export default function Agenda() {
     return () => clearInterval(timer);
   });
   const [picked, pick] = createSignal<string>();
-  const selected = () =>
-    week().includes(picked() ?? "") ? picked()! : today();
+  const selected = () => picked() ?? today();
   const [filters, showFilters] = createSignal(false);
   const [kind, setKind] = createSignal("All");
   const [hideDone, setHideDone] = createSignal(false);
   const week = createMemo(() =>
     Array.from({ length: 7 }, (_, i) =>
-      shift(today(), i - ((dateFromKey(today()).getDay() + 6) % 7)),
+      shift(selected(), i - ((dateFromKey(selected()).getDay() + 6) % 7)),
     ),
   );
+  const currentWeek = () => week().includes(today());
+  const filtered = () => kind() !== "All" || hideDone();
+  const areas = createMemo(
+    () => new Map(items.areas().map((area) => [area._id, area.name])),
+  );
+  const range = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
   const source = createQuery(api.items.listAgenda, () => {
     const workspaceId = workspace.state.activeWorkspaceId;
-    return workspaceId ? { workspaceId, date: today() } : "skip";
+    return workspaceId
+      ? { workspaceId, date: week()[0], includeOverdue: currentWeek() }
+      : "skip";
   });
   const groups = createMemo(() => {
     const days = new Map<string, ItemView[]>([[selected(), []]]);
     const late: ItemView[] = [];
-    const active = new Map(items.activeItems.map((row) => [row._id, row]));
-    for (const row of source() ?? []) {
-      const item = active.get(row._id) ?? row;
+    // Reapply the week boundary after merging optimistic workspace rows.
+    for (const item of items.agendaItems(source() ?? [])) {
       if (
         !item.dueDate ||
         (kind() !== "All" && item.type !== kind()) ||
         (hideDone() && item.status === "Done")
       )
         continue;
-      if (item.dueDate < today()) {
-        if (
-          item.type === "Task" &&
-          item.status !== "Done" &&
-          item.dueDate !== selected()
-        )
-          late.push(item);
-        if (item.dueDate !== selected()) continue;
+      if (
+        currentWeek() &&
+        item.dueDate < today() &&
+        item.type === "Task" &&
+        item.status !== "Done" &&
+        item.dueDate !== selected()
+      ) {
+        late.push(item);
+        continue;
       }
+      if (item.dueDate < week()[0] || item.dueDate > week()[6]) continue;
       const list = days.get(item.dueDate) ?? [];
       list.push(item);
       days.set(item.dueDate, list);
     }
     for (const list of days.values())
       list.sort((a, b) => (a.startsAt ?? 0) - (b.startsAt ?? 0));
-    return {
-      late,
-      days,
-      dates: [...days.keys()].filter((key) => key !== selected()).sort(),
-    };
+    late.sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+    return { late, days };
   });
-  const focused = () => groups().days.get(selected()) ?? [];
-  const tasks = () => focused().filter((row) => row.type === "Task");
+  function choose(date: string, keyboard = false) {
+    pick(date === today() ? undefined : date);
+    requestAnimationFrame(() => {
+      if (keyboard)
+        document
+          .querySelector<HTMLButtonElement>('.agenda nav [aria-pressed="true"]')
+          ?.focus();
+      document
+        .getElementById("agenda-" + date)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }
   const label = (date: string) =>
     date === today() ? "Today" : date === shift(today(), 1) ? "Tomorrow" : "";
-  function Card(props: { item: ItemView; late?: boolean; timeline?: boolean }) {
+  function Card(props: { item: ItemView; late?: boolean }) {
     const row = () => props.item;
     return (
       <article
@@ -118,27 +138,34 @@ export default function Agenda() {
             </span>
           }
         >
-          <input
-            type="checkbox"
-            aria-label={`Complete ${row().title}`}
-            checked={row().status === "Done"}
-            onChange={(e) => {
-              const input = e.currentTarget;
-              const value = input.checked;
-              input.checked = !value;
-              void items.setTaskDone(row()._id, value);
-            }}
+          <TaskCompletion
+            title={row().title}
+            done={row().status === "Done"}
+            disabled={row()._id.startsWith("temp-")}
+            onToggle={(done) => items.setTaskDone(row()._id, done)}
+            onAssignments={
+              row().sharedCompletion
+                ? () => panel.openItem(row()._id)
+                : undefined
+            }
           />
         </Show>
-        <button class="ag-open" onClick={() => panel.openItem(row()._id)}>
+        <button
+          class="ag-open"
+          disabled={row()._id.startsWith("temp-")}
+          onClick={() => panel.openItem(row()._id)}
+        >
           <span class="ag-copy">
-            <Show when={row().startsAt && (!props.timeline || row().endsAt)}>
+            <Show when={row().startsAt}>
               <small>
                 {clock.format(row().startsAt)}
                 {row().endsAt ? " - " + clock.format(row().endsAt) : ""}
               </small>
             </Show>
             <strong>{row().title}</strong>
+            <small>
+              {row().areaId ? (areas().get(row().areaId!) ?? "Area") : "Inbox"}
+            </small>
             <Show when={row().tags.length}>
               <span class="ag-tags">
                 <For each={row().tags}>
@@ -177,7 +204,12 @@ export default function Agenda() {
     <section class="agenda">
       <header>
         <h2>Agenda</h2>
-        <Button variant="secondary" onClick={() => showFilters(!filters())}>
+        <Button
+          variant="secondary"
+          aria-expanded={filters() ? "true" : "false"}
+          aria-controls="agenda-filters"
+          onClick={() => showFilters(!filters())}
+        >
           <Icon name="filter" size={16} />
           Filters{kind() !== "All" || hideDone() ? " (active)" : ""}
         </Button>
@@ -187,11 +219,11 @@ export default function Agenda() {
           onClick={() => panel.createItem({ date: selected() })}
         >
           <Icon name="plus" size={16} />
-          New Item
+          New item
         </Button>
       </header>
       <Show when={filters()}>
-        <div class="ag-filters">
+        <div id="agenda-filters" class="ag-filters">
           <For each={["All", ...itemTypes]}>
             {(type) => (
               <button
@@ -212,12 +244,48 @@ export default function Agenda() {
           </label>
         </div>
       </Show>
-      <nav aria-label="This week">
+      <div class="ag-navigation">
+        <Button
+          size="compact"
+          aria-label="Previous week"
+          onClick={() => choose(shift(selected(), -7))}
+        >
+          <Icon name="chevronLeft" size={16} />
+        </Button>
+        <strong aria-live="polite">
+          {range.formatRange(dateFromKey(week()[0]), dateFromKey(week()[6]))}
+        </strong>
+        <Button
+          size="compact"
+          aria-label="Next week"
+          onClick={() => choose(shift(selected(), 7))}
+        >
+          <Icon name="chevronRight" size={16} />
+        </Button>
+        <Button size="compact" onClick={() => choose(today())}>
+          Today
+        </Button>
+      </div>
+      <nav aria-label="Agenda week">
         <For each={week()}>
           {(date) => (
             <button
               aria-pressed={selected() === date ? "true" : "false"}
-              onClick={() => pick(date === today() ? undefined : date)}
+              aria-current={date === today() ? "date" : undefined}
+              aria-label={compactDateLabel(date)}
+              tabindex={selected() === date ? 0 : -1}
+              onKeyDown={(e) => {
+                const offset = {
+                  ArrowLeft: -1,
+                  ArrowRight: 1,
+                  ArrowUp: -7,
+                  ArrowDown: 7,
+                }[e.key];
+                if (!offset) return;
+                e.preventDefault();
+                choose(shift(date, offset), true);
+              }}
+              onClick={() => choose(date)}
             >
               <span>{weekday.format(dateFromKey(date))}</span>{" "}
               {dateFromKey(date).getDate()}
@@ -228,67 +296,75 @@ export default function Agenda() {
       <Loading fallback={<PendingRegion />}>
         <div class="ag-scroll">
           <Show when={groups().late.length > 0}>
-            <section>
-              <h3>
+            <details class="ag-overdue">
+              <summary>
                 Overdue <Badge tone="danger">{groups().late.length}</Badge>
-              </h3>
+              </summary>
               <div class="ag-grid">
                 <For each={groups().late} keyed={items.key}>
                   {(r) => <Card item={r()} late />}
                 </For>
               </div>
-            </section>
+            </details>
           </Show>
-          <section>
-            <div class="ag-heading">
-              <Heading date={selected()} />
-              <Show when={tasks().length}>
-                <small>
-                  {tasks().filter((r) => r.status === "Done").length} /{" "}
-                  {tasks().length} done
-                </small>
-              </Show>
-            </div>
-            <For
-              each={focused()}
-              keyed={items.key}
-              fallback={
-                <div class="ag-empty">
-                  <p>
-                    {kind() !== "All" || hideDone()
-                      ? "No items match these filters."
-                      : "Nothing scheduled for this day."}
-                  </p>
-                  <Button
-                    onClick={() => panel.createItem({ date: selected() })}
-                  >
-                    <Icon name="plus" size={16} />
-                    Add item
-                  </Button>
-                </div>
-              }
-            >
-              {(r) => (
-                <div class="ag-line">
-                  <time>
-                    {r().startsAt ? clock.format(r().startsAt) : "All day"}
-                  </time>
-                  <Card item={r()} timeline />
-                </div>
-              )}
-            </For>
-          </section>
-          <For each={groups().dates}>
-            {(date) => (
-              <section>
-                <Heading date={date} />
-                <div class="ag-grid">
-                  <For each={groups().days.get(date)} keyed={items.key}>
-                    {(r) => <Card item={r()} />}
-                  </For>
-                </div>
-              </section>
-            )}
+          <For each={week()}>
+            {(date) => {
+              const rows = () => groups().days.get(date) ?? [];
+              const tasks = () => rows().filter((row) => row.type === "Task");
+              return (
+                <section
+                  id={"agenda-" + date}
+                  class={{ "ag-selected": selected() === date }}
+                >
+                  <div class="ag-heading">
+                    <Heading date={date} />
+                    <Show when={tasks().length}>
+                      <small>
+                        {tasks().filter((row) => row.status === "Done").length}{" "}
+                        / {tasks().length} done
+                      </small>
+                    </Show>
+                  </div>
+                  <div class="ag-grid">
+                    <For each={rows()} keyed={items.key}>
+                      {(row) => <Card item={row()} />}
+                    </For>
+                  </div>
+                  <Show when={date === selected() && !rows().length}>
+                    <div class="ag-empty">
+                      <p>
+                        {filtered()
+                          ? "No items match these filters."
+                          : "Nothing scheduled for this day."}
+                      </p>
+                      <Show
+                        when={filtered()}
+                        fallback={
+                          <Button
+                            size="compact"
+                            onClick={() => panel.createItem({ date })}
+                          >
+                            <Icon name="plus" size={16} />
+                            Add item
+                          </Button>
+                        }
+                      >
+                        <Button
+                          size="compact"
+                          onClick={() => {
+                            setKind("All");
+                            setHideDone(false);
+                            showFilters(false);
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      </Show>
+                    </div>
+                  </Show>
+                </section>
+              );
+            }}
           </For>
         </div>
       </Loading>

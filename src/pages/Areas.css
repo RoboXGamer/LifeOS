@@ -10,11 +10,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 4px 8px 14px;
+  padding: 0 8px 12px;
+  min-height: 54px;
 }
 
 .areas-header h2 {
-  font-size: clamp(1.7rem, 4vw, 2.25rem);
+  font: var(--type-page);
   letter-spacing: -0.04em;
 }
 
@@ -31,52 +32,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-solid);
-  box-shadow: 0 5px 15px rgb(31 36 68 / 6%);
-}
-.area-view-toggle button {
-  width: 32px;
-  min-height: 32px !important;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-sm);
-  padding: 0;
-  color: hsl(225 12% 43%);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color var(--duration-base) ease,
-    background var(--duration-base) ease,
-    box-shadow var(--duration-base) ease;
-}
-.area-view-toggle button:hover:not(.active) {
-  color: var(--color-purple);
-  background: hsl(248 65% 97%);
-}
-.area-view-toggle button.active {
-  color: white;
-  background: var(--color-purple);
-  box-shadow: 0 4px 10px rgb(90 69 229 / 24%);
-}
-
-.primary-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 8px 13px;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-strong);
-}
-
-.primary-action {
-  border: 1px solid var(--color-purple);
-  color: white;
-  background: var(--color-purple);
-  box-shadow: var(--shadow-button);
 }
 
 .areas-grid {
@@ -86,24 +41,29 @@
   min-height: 0;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 300px));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr));
   grid-template-rows: repeat(auto-fill, var(--card-height));
   gap: 32px 16px;
   align-content: start;
   justify-content: start;
   scrollbar-gutter: stable;
-  padding-block: 30px 24px;
+  padding-block: 26px 24px;
+}
+
+.areas-grid.view-grid {
+  /* Leave room above the first row for the raised folder tab. */
+  padding-block-start: 36px;
 }
 
 .area-item {
   --_deco-color: var(--color-purple);
+  --area-action-size: var(--control-compact);
 
   position: relative;
-  transition: translate var(--duration-slow) ease;
+  transition: border-color var(--duration-base) ease;
   min-height: var(--card-height);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: 0 8px 16px var(--color-shadow);
 
   display: grid;
   grid-template-rows: 1fr auto;
@@ -150,12 +110,18 @@
   }
 
   .area-title {
+    min-width: 0;
+    /* Reserve the same title space while the name is still being edited. */
+    min-height: calc(32px + var(--area-action-size));
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 16px;
     color: var(--_deco-color);
     h3 {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: 1rem;
       font-weight: 500;
       color: var(--color-text);
@@ -186,8 +152,8 @@
   background-clip: border-box;
 }
 
-.area-item:is(:hover, :focus-within) {
-  translate: 0 -4px;
+.area-item:is(:hover, :focus-within, [data-preview="hover"] .area-item, [data-preview="focus"] .area-item) {
+  border-color: var(--color-control-border);
 }
 
 .area-card-link {
@@ -199,10 +165,13 @@
   text-decoration: none;
 }
 
-.area-card-link:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--_deco-color) 45%, transparent);
-  outline-offset: 3px;
+.area-card-link:is(:focus-visible, [data-preview="focus"] .area-card-link),
+.area-inline-create:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-gap);
 }
+
+.view-list .area-card-link:focus-visible { outline-offset: -4px; }
 
 .areas-grid.view-list {
   --card-height: 92px;
@@ -236,14 +205,18 @@
   transition: opacity var(--duration-base) ease;
 }
 
-.area-item:hover .area-actions,
-.area-item:focus-within .area-actions {
+.area-item:is(:hover, :focus-within, [data-preview="hover"] .area-item, [data-preview="focus"] .area-item) .area-actions {
   opacity: 1;
 }
 
+@media (hover: none) {
+  .area-actions {
+    opacity: 1;
+  }
+}
 .area-actions button {
-  width: 31px;
-  height: 31px;
+  width: var(--area-action-size);
+  height: var(--area-action-size);
   display: grid;
   place-items: center;
   border: 0;
@@ -253,7 +226,27 @@
   cursor: pointer;
 }
 
-.area-actions button:hover {
+.area-actions button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.3;
+  cursor: default;
+}
+.move-earlier svg {
+  rotate: 180deg;
+}
+.view-list .move-earlier svg {
+  rotate: -90deg;
+}
+.view-list .move-later svg {
+  rotate: 90deg;
+}
+.area-item.area-moving {
+  opacity: 0.55;
+}
+.area-item.area-target {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+.area-actions button:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--color-purple);
   background: hsl(228 50% 96%);
 }
@@ -270,14 +263,12 @@
   font: inherit;
   cursor: pointer;
   transition:
-    translate var(--duration-slow) ease,
     background var(--duration-base) ease,
     border-color var(--duration-base) ease,
     color var(--duration-base) ease;
 }
 
 .area-add-card:hover {
-  translate: 0 -4px;
   border-color: color-mix(
     in srgb,
     var(--color-purple) 55%,
@@ -285,11 +276,6 @@
   );
   background: color-mix(in srgb, var(--color-surface) 75%, transparent);
   color: var(--color-purple);
-}
-
-.area-add-card:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-purple) 35%, transparent);
-  outline-offset: 3px;
 }
 
 .area-inline-create {
@@ -316,6 +302,7 @@
   font: inherit;
   font-size: 1rem;
   font-weight: 500;
+  line-height: 1.15;
 }
 
 .area-edit-preview {
@@ -364,8 +351,7 @@
 .area-choice-field legend {
   margin-bottom: 7px;
   color: hsl(225 15% 38%);
-  font-size: 0.65rem;
-  font-weight: var(--font-weight-bold);
+  font: var(--type-action);
 }
 .area-icon-grid {
   display: grid;
@@ -382,7 +368,7 @@
   background: var(--color-surface-solid);
   cursor: pointer;
 }
-.area-icon-grid button.active {
+.area-icon-grid button[aria-pressed="true"] {
   color: var(--color-purple);
   border-color: color-mix(in srgb, var(--color-purple) 45%, white);
   background: var(--color-brand-soft);
@@ -404,7 +390,7 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--_choice) 35%, white);
   cursor: pointer;
 }
-.area-color-grid > button.active {
+.area-color-grid > button[aria-pressed="true"] {
   box-shadow:
     0 0 0 2px white,
     0 0 0 4px var(--_choice);
@@ -435,12 +421,18 @@
 
 @media (max-width: 680px) {
   .areas-header {
-    align-items: start;
-    flex-direction: column;
+    gap: 8px;
+    flex-wrap: wrap;
   }
-
-  .areas-header-actions {
-    width: 100%;
+  .areas-grid.view-list .area-item {
+    grid-template-columns: minmax(54px, 24%) minmax(0, 1fr);
+  }
+  .areas-grid.view-list .area-title {
+    padding: 8px;
+    gap: 3px;
+    display: grid;
+    grid-template-rows: 1fr var(--area-action-size);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .areas-grid {

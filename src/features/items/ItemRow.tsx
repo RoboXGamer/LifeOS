@@ -1,30 +1,45 @@
+import { TaskActions } from "./TaskActions";
+import { ItemPriorityBadge, ItemStatusBadge } from "./ItemBadges";
+import { TaskCompletion } from "./TaskCompletion";
 import { For, Show } from "solid-js";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Icon } from "../../Icon";
-import { Badge } from "../../components/ui";
 import { useItems, type ItemView } from "./context";
-import {
-  dueDateLabel,
-  itemIcon,
-  itemStatusLabel,
-  priorityLabel,
-} from "./types";
+import { dueDateLabel, itemIcon } from "./types";
 import "./ItemRow.css";
 
-export function ItemRow(props: {
-  item: ItemView;
+type RowProps = {
+  item: Pick<
+    ItemView,
+    | "_id"
+    | "title"
+    | "parentId"
+    | "type"
+    | "sharedCompletion"
+    | "status"
+    | "priority"
+    | "amount"
+    | "financialState"
+    | "dueDate"
+    | "tags"
+  >;
   areaName?: string;
   childCount?: number;
   dateLabel?: string;
   compact?: boolean;
   onOpen: (itemId: Id<"items">) => void;
   onToggleTask?: (itemId: Id<"items">, done: boolean) => void;
-}) {
+};
+export function ItemRow(props: RowProps & { item: ItemView }) {
   const items = useItems();
+  return <ItemRowContent {...props} motionKey={items.key(props.item)} />;
+}
+
+export function ItemRowContent(props: RowProps & { motionKey?: string }) {
   const item = () => props.item;
   return (
     <article
-      data-motion-key={items.key(props.item)}
+      data-motion-key={props.motionKey}
       data-drag-item={props.item._id}
       draggable={
         props.item.parentId || props.item._id.startsWith("temp-")
@@ -44,21 +59,15 @@ export function ItemRow(props: {
           </span>
         }
       >
-        <button
-          type="button"
-          class="product-item-check"
-          aria-label={
-            item().sharedCompletion
-              ? `Open assignments for ${item().title}`
-              : `${item().status === "Done" ? "Reopen" : "Complete"} ${item().title}`
+        <TaskCompletion
+          title={item().title}
+          done={item().status === "Done"}
+          disabled={item()._id.startsWith("temp-")}
+          onToggle={(done) => props.onToggleTask?.(item()._id, done)}
+          onAssignments={
+            item().sharedCompletion ? () => props.onOpen(item()._id) : undefined
           }
-          onClick={() => {
-            if (item().sharedCompletion) props.onOpen(item()._id);
-            else props.onToggleTask?.(item()._id, item().status !== "Done");
-          }}
-        >
-          <Icon name="checkSquare" size={18} />
-        </button>
+        />
       </Show>
       <button
         type="button"
@@ -77,50 +86,8 @@ export function ItemRow(props: {
       <div class="product-item-tags">
         <For each={item().tags.slice(0, 2)}>{(tag) => <span>#{tag}</span>}</For>
       </div>
-      <Show when={item().priority}>
-        {(priority) => (
-          <Badge
-            tone={
-              priority() === 1
-                ? "danger"
-                : priority() === 2
-                  ? "warning"
-                  : "success"
-            }
-          >
-            {priorityLabel(priority())}
-          </Badge>
-        )}
-      </Show>
-      <Show when={item().type === "Task" && item().status}>
-        {(status) => (
-          <Badge
-            class="row-status-badge"
-            tone={
-              status() === "Done"
-                ? "success"
-                : status() === "In Progress"
-                  ? "brand"
-                  : "neutral"
-            }
-          >
-            {status()}
-          </Badge>
-        )}
-      </Show>
-      <Show when={item().type === "Expense" || item().type === "Income"}>
-        <Badge
-          class="row-status-badge"
-          tone={
-            item().financialState === "Spent" ||
-            item().financialState === "Received"
-              ? "success"
-              : "neutral"
-          }
-        >
-          {itemStatusLabel(item())}
-        </Badge>
-      </Show>
+      <ItemPriorityBadge item={item()} />
+      <ItemStatusBadge item={item()} />
       <Show when={item().amount !== undefined}>
         <span class="product-amount">
           {new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(
@@ -134,6 +101,7 @@ export function ItemRow(props: {
       <Show when={props.dateLabel}>
         <time>{props.dateLabel}</time>
       </Show>
+      <TaskActions item={item()} />
       <button
         type="button"
         class="product-item-open"

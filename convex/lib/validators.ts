@@ -61,6 +61,7 @@ export const workspaceDoc = v.object({
 });
 
 export const areaDoc = v.object({
+  repository: v.optional(v.string()),
   board: v.optional(boardConfig),
   _id: v.id("areas"),
   _creationTime: v.number(),
@@ -74,7 +75,18 @@ export const areaDoc = v.object({
   updatedAt: v.number(),
 });
 
+export const relationKind = v.union(
+  v.literal("blockedBy"),
+  v.literal("related"),
+  v.literal("evidence"),
+);
+export const itemRelations = v.array(
+  v.object({ kind: relationKind, target: v.id("items") }),
+);
 export const itemDoc = v.object({
+  relations: v.optional(itemRelations),
+  workState: v.optional(v.union(v.literal("Working"), v.literal("Blocked"))),
+  commitId: v.optional(v.string()),
   boardLaneId: v.optional(v.string()),
   _id: v.id("items"),
   _creationTime: v.number(),

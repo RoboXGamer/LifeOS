@@ -1,7 +1,7 @@
-import type { IconName } from "./schemas.ts";
-export type { IconName } from "./schemas.ts";
+import type { IconName as SharedIconName } from "./schemas.ts";
+export type IconName = SharedIconName | "chevronLeft" | "expand" | "shrink";
 
-const iconNameMap: Record<string, string> = {
+const iconNameMap: Record<IconName, string> = {
   inbox: "inbox",
   grid: "layout-grid",
   checkSquare: "square-check",
@@ -33,6 +33,9 @@ const iconNameMap: Record<string, string> = {
   flag: "flag",
   clock: "clock",
   chevronDown: "chevron-down",
+  chevronLeft: "chevron-left",
+  expand: "maximize-2",
+  shrink: "minimize-2",
   chevronRight: "chevron-right",
   trash: "trash",
   currency: "currency",

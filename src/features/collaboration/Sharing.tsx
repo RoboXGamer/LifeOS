@@ -1,3 +1,4 @@
+import { Notice } from "../../components/ui/Notice";
 import { PendingRegion } from "../../components/ui";
 import { RetainedShow } from "../../components/ui";
 import { createSignal, Errored, For, Loading, Show } from "solid-js";
@@ -372,17 +373,17 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
             </footer>
           </form>
           <Show when={selectionError()}>
-            <p class="collab-error" role="alert">
+            <Notice >
               {selectionError()}
-            </p>
+            </Notice>
           </Show>
           <Show when={selection()} keyed>
             {(request) => (
               <Errored
                 fallback={(error) => (
-                  <p class="collab-error" role="alert">
+                  <Notice >
                     {toError(error()).message}
-                  </p>
+                  </Notice>
                 )}
               >
                 <Loading fallback={<PendingRegion />}>
@@ -405,10 +406,10 @@ function TaskSharing(props: { workspaceId: Id<"workspaces"> }) {
         </WorkspaceDialog>
       </RetainedShow>
       <Show when={shared()}>
-        <p class="collab-notice" role="status">
+        <Notice tone="success">
           Tasks shared.{" "}
           <a href="/app/collaboration?section=tasks">Open workspace tasks</a>
-        </p>
+        </Notice>
       </Show>
       <Feedback operations={operations} />
       <For

@@ -447,10 +447,10 @@ Last updated: 2026-12-16
 
 ### 2026-12-16 — Global Search page aur Search popup remove karne hain
 
-- **Status:** open
+- **Status:** done — global Search page and popup removed; existing Area filters and Tags remain the retrieval paths. Old Search links return to Areas.
 - **Gist (user wording):** "global search page and search popup nahi chahiye"
 - **Context / kyun:** User app mein dedicated global Search page aur global Search popup dono nahi chahta; dono surfaces removal ke liye capture kiye gaye hain.
 - **Affected area / files:** `src/router.tsx` (Search route), `src/App.tsx` (global Search popup, shell entry points aur keyboard shortcut), Search page/components aur unki styles; implementation ke waqt exact references verify karne hain.
-- **Rough plan / steps:** Explicit implementation request par global Search page aur popup remove karna; unke navigation buttons, keyboard shortcuts, route references aur unused imports/styles clean up karna; frontend build se verify karna. Yeh request sirf global Search surfaces ke liye hai; local page filters ka scope alag rahega.
+- **Rough plan / steps:** Global Search page aur popup, unke shortcuts aur unused imports/styles remove karna; frontend build se verify karna. Local page filters ka scope alag rahega.
 - **Priority guess:** Medium — app shell aur navigation simplify karne ka refinement.
-- **Open questions:** None required for capture; implementation abhi authorized nahi hai.
+- **Open questions:** None. User selected Area filters and Tags as the retrieval paths.

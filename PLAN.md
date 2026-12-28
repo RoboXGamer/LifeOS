@@ -4,7 +4,7 @@ The [V1 scope](./V1_SCOPE_REV2.md) defines product requirements. The [user flow 
 
 ## Development checkpoint
 
-Earlier development milestones recorded browser checks for anonymous bootstrap, Workspace and Area lifecycle, Inbox capture and organization, Item nesting and movement, and optimistic rollback. The daily views, Area calendar, Tags, Search, Archive, and account access are implemented. The previous plan recorded user verification of those views.
+Earlier development milestones recorded browser checks for anonymous bootstrap, Workspace and Area lifecycle, Inbox capture and organization, Item nesting and movement, and optimistic rollback. Agenda, Area calendar, Tags, Archive, and account access are implemented. The previous plan recorded user verification of those views.
 
 The public landing page currently collects waitlist signups and links to the app preview after a successful signup. Account creation, username/email sign-in, and anonymous account conversion have code paths. Their end-to-end verification and the production release checks are still open.
 
@@ -19,7 +19,7 @@ The public landing page currently collects waitlist signups and links to the app
 
 ## Release verification
 
-- [ ] Run the [user flows](./docs/user-flows.md) on a fresh session. Include reload and direct links to an Area, Search, and an open Item inspector.
+- [ ] Run the [user flows](./docs/user-flows.md) on a fresh session. Include reload and direct links to an Area and an open Item inspector.
 - [ ] Verify that data and active Workspace selection follow a permanent account across two sessions. Check realtime delivery when both sessions are open.
 - [ ] Exercise rejected and concurrent edits, reconnect recovery, and attempts to access data from another Workspace owner.
 - [ ] Review desktop, tablet, and narrow mobile layouts. Check keyboard navigation, focus trapping and restoration, Escape, reduced motion, and touch controls.

@@ -1,0 +1,183 @@
+.side-panel {
+  --edge: 18px;
+  --slide: var(--motion-duration-panel) var(--motion-ease-move);
+  grid-row: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  width: 0;
+  overflow: clip;
+  visibility: hidden;
+  transition:
+    width var(--slide),
+    visibility 0s var(--motion-duration-panel);
+}
+.side-panel[data-side="left"] {
+  --panel-width: clamp(254px, 30vw, 348px);
+  grid-column: 2;
+}
+.side-panel[data-side="right"] {
+  --panel-width: clamp(340px, 30vw, 400px);
+  grid-column: 4;
+}
+.side-panel[data-open] {
+  visibility: visible;
+  width: var(--panel-width);
+}
+.side-panel[data-open][data-folded] {
+  width: 36px;
+}
+.side-panel-frame {
+  position: absolute;
+  inset-block: 8px;
+  width: var(--panel-width);
+}
+.side-panel[data-side="left"] .side-panel-frame {
+  right: 0;
+}
+.side-panel[data-side="right"] .side-panel-frame {
+  left: 0;
+}
+.side-panel-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: var(--color-surface-solid);
+}
+.side-panel[data-side="left"] .side-panel-surface {
+  right: var(--edge);
+}
+.side-panel[data-side="right"] .side-panel-surface {
+  left: var(--edge);
+  right: 8px;
+}
+.side-panel-surface > :first-child {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.side-panel[data-folded] .side-panel-surface > :first-child {
+  visibility: hidden;
+  transition: visibility var(--motion-duration-panel);
+}
+.side-panel-toggle {
+  position: absolute;
+  z-index: var(--z-raised);
+  top: 50%;
+  left: 0;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 44px;
+  color: hsl(230 20% 42%);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.side-panel[data-side="left"] .side-panel-toggle {
+  left: 100%;
+}
+.side-panel-toggle::before {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  box-shadow: 0 2px 7px rgb(42 33 104 / 12%);
+  transition:
+    border-color var(--duration-base),
+    background var(--duration-base);
+}
+.side-panel-toggle svg {
+  position: relative;
+}
+.side-panel-toggle:is(:hover, :focus-visible) {
+  color: var(--color-brand);
+  outline: none;
+}
+.side-panel-toggle:is(:hover, :focus-visible)::before {
+  border-color: var(--color-brand);
+  background: var(--color-brand-softer);
+}
+.side-panel-toggle:focus-visible::before {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Keep the grid slot during explicit expansion so the page behind it stays put. */
+.side-panel[data-expanded] .side-panel-frame,
+.side-panel:not([data-docked]) {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  z-index: var(--z-modal);
+  background: rgb(23 27 49 / 24%);
+}
+.side-panel[data-expanded] .side-panel-surface {
+  inset: 3vh 0;
+  width: min(850px, 94vw);
+  margin-inline: auto;
+}
+.side-panel:not([data-docked]) {
+  --edge: 22px;
+  transition: visibility 0s var(--motion-duration-panel);
+}
+/* A dock becoming a closed mobile sheet must never flash a backdrop. */
+.side-panel:not([data-docked]):not([data-open]) {
+  background: transparent;
+}
+/* Focus can enter on the first frame. Only hiding waits for the slide. */
+.side-panel[data-open] {
+  transition-delay: 0s;
+}
+.side-panel:not([data-docked]) .side-panel-frame {
+  inset: 0;
+  width: auto;
+}
+.side-panel:not([data-docked]) .side-panel-surface {
+  translate: 110% 0;
+  transition: translate var(--slide);
+}
+.side-panel:not([data-docked])[data-side="right"] .side-panel-surface {
+  inset: 0 0 0 auto;
+  width: min(430px, 100%);
+  border-radius: 0;
+}
+.side-panel:not([data-docked])[data-side="left"] {
+  bottom: 68px;
+  z-index: var(--z-panel);
+}
+.side-panel:not([data-docked])[data-side="left"] .side-panel-surface {
+  border-radius: 0 14px 14px 0;
+  translate: -110% 0;
+}
+.side-panel:not([data-docked])[data-open] .side-panel-surface {
+  translate: 0;
+}
+.side-panel[data-dragging] {
+  background: transparent;
+  pointer-events: none;
+}
+.side-panel[data-dragging] .side-panel-surface {
+  pointer-events: auto;
+}
+@media (max-width: 680px) {
+  .side-panel-toggle {
+    width: 44px;
+  }
+  .side-panel-toggle::before {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-panel,
+  .side-panel .side-panel-surface,
+  .side-panel .side-panel-surface > :first-child {
+    transition: none !important;
+  }
+}

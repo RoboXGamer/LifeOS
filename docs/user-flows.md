@@ -9,11 +9,18 @@ Open `/app` to start with an anonymous account and a default Workspace. Use a de
 3. Open the Item and choose **Edit**. Set the type to **Task** and the Area to **College**. Add a date, description, priority, or tag if helpful.
 4. Save. The Item leaves Inbox and appears under College. You can also create an Item directly from an Area.
 
+## Switch between views in a personal Area
+
+1. Open a new Area in **Table**. Choose **New item** to open the editor. Expand a parent row to see its children.
+2. Select **Board** for status lanes. Use **Filter** to narrow the results and **View options** to arrange lanes, change card density or collapse completed lanes.
+3. Switch to **Calendar** with the same search and filters. Open **Undated** for items without a date. Return to **Table** for the full columns.
+4. Open **Area actions** beside the title to edit the Area or export its data as JSON where permitted. The browser remembers the last view for each personal Area.
+
 ## Review today and plan ahead
 
-1. Date the assignment for today, then open **Today**. Items of every type dated today appear here.
-2. Mark the Task done. It stays on the page in the completed portion and updates the Task progress indicator. You can reopen it there.
-3. Check **Upcoming** for future Tasks and Events. Open an Area's **Calendar** to review its dated Items in Week, Agenda, or Month view.
+1. Date the assignment for today, then open **Agenda**. The seven dates run from Monday through Sunday. Expand Overdue in the current week to review earlier open Tasks. Use the left and right arrow keys to change the selected day.
+2. Mark the Task done. You can show or hide completed Tasks and reopen them there.
+3. Review future Items in Agenda, or open an Area's **Calendar** to review its dated Items in Week, Agenda, or Month view.
 
 ## Group related Items
 
@@ -23,9 +30,9 @@ Open `/app` to start with an anonymous account and a default Workspace. Use a de
 
 ## Find something again
 
-1. Press `Ctrl/Cmd+K` to search the active Workspace. Search by title, description, type, tag, or Area name.
-2. Open a match in the Item inspector, or press Enter for the full results page at `/app/search`. Use the type filter there to narrow results.
-3. Open **Tags** and select a tag to browse its Items directly.
+1. Open the relevant Area and use its search and type filters to narrow its Items.
+2. Open **Tags** and select a tag to browse matching Items across the active Workspace.
+3. Browse Inbox for Items that have not yet been assigned an Area.
 
 ## Archive and restore
 
@@ -35,6 +42,6 @@ Open `/app` to start with an anonymous account and a default Workspace. Use a de
 
 ## Switch Workspaces and keep an account
 
-1. Open the sidebar avatar menu to create, rename, or switch Workspaces. Areas, Tags, and Search follow the selected Workspace. From a shared Workspace, Inbox shows a private Workspace and saves captures there. Open a captured Item to view it in its personal Workspace.
+1. Open the sidebar avatar menu to create, rename, or switch Workspaces. Areas and Tags follow the selected Workspace. From a shared Workspace, Inbox shows a private Workspace and saves captures there. Open a captured Item to view it in its personal Workspace.
 2. From the avatar menu, open the account screen. Create a permanent account with a username, email, and password, or sign in using your username or email.
 3. After creating a permanent account, confirm your captured Items and Workspaces carry over. The [launch plan](../PLAN.md#accounts-and-public-entry) tracks account conversion verification and the remaining existing-account import-or-discard flow.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boardTasks,
+  boardOtherItems,
   matchesItem,
   itemInput,
 } from "../src/features/items/board";
@@ -35,6 +36,23 @@ describe("Personal task board", () => {
     expect(boardTasks(rows, "", "1", "Weekly", "", now)).toEqual([base, done]);
     expect(boardTasks(rows, "", "0", "Weekly", "", now)).toEqual([]);
     expect(boardTasks(rows, "", "1", "Other", "", now)).toEqual([]);
+  });
+  it("keeps non-task Items visible and applies the same text, priority and tag filters", () => {
+    const note = { ...base, type: "Note" as const };
+    const expense = { ...base, type: "Expense" as const, title: "Supplies" };
+    expect(boardOtherItems([base, note, expense], "", "", "")).toEqual([
+      note,
+      expense,
+    ]);
+    expect(
+      boardOtherItems([base, note, expense], "notes", "1", "Weekly"),
+    ).toEqual([note, expense]);
+    expect(
+      boardOtherItems([base, note, expense], "supplies", "1", "Weekly"),
+    ).toEqual([expense]);
+    expect(boardOtherItems([base, note, expense], "", "2", "Weekly")).toEqual(
+      [],
+    );
   });
   it("uses completion time instead of last edit for done windows", () => {
     expect(boardTasks(rows, "", "", "", "7", now)).toEqual([base]);
