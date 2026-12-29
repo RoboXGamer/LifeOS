@@ -248,11 +248,13 @@ export const remove = mutation({
       throw new Error("This Area is too large for immediate deletion.");
     }
     for (const item of items) {
-      const links = await ctx.db
-        .query("itemTags")
-        .withIndex("by_itemId", (q) => q.eq("itemId", item._id))
-        .take(100);
-      for (const link of links) await ctx.db.delete("itemTags", link._id);
+      if (items.length <= 10) {
+        const links = await ctx.db
+          .query("itemTags")
+          .withIndex("by_itemId", (q) => q.eq("itemId", item._id))
+          .take(100);
+        for (const link of links) await ctx.db.delete("itemTags", link._id);
+      }
       await ctx.db.delete("items", item._id);
     }
     await ctx.db.delete("areas", area._id);

@@ -3,11 +3,12 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import { authClient } from "../auth/client";
 import { useAuthState } from "../auth/context";
-import { createQuery, toError } from "../convex";
+import { createConnectionState, createQuery, toError } from "../convex";
 import { Notice } from "../components/ui";
 import "./Login.css";
 
 export default function Login() {
+  const connection = createConnectionState();
   const navigate = useNavigate();
   const location = useLocation();
   const fromWorkspaces = () => location.query.from === "workspaces";
@@ -127,6 +128,16 @@ export default function Login() {
             </button>
           </div>
 
+          <Show
+            when={
+              connection().hasEverConnected &&
+              !connection().isWebSocketConnected
+            }
+          >
+            <Notice tone="warning">
+              Reconnecting. Keep this page open and retry when connected.
+            </Notice>
+          </Show>
           <Show when={error()}>
             {(message) => <Notice tone="error">{message()}</Notice>}
           </Show>

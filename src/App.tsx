@@ -16,7 +16,10 @@ import { ItemProvider } from "./features/items/context";
 import { InboxPanel } from "./features/items/InboxPanel";
 import { useItemDrop } from "./features/items/ItemDrop";
 import { ItemInspector } from "./features/items/ItemInspector";
-import { InspectorCollapsed, useItemPanelRoute } from "./features/items/routing";
+import {
+  InspectorCollapsed,
+  useItemPanelRoute,
+} from "./features/items/routing";
 import {
   LoadingRegion,
   Modal,
@@ -177,6 +180,7 @@ function AppShell(props: ParentProps) {
               onClick={toggleInboxPanel}
             >
               <Icon name="inbox" size={22} />
+              <span class="nav-caption">Inbox</span>
             </button>
             <hr class="nav-sep" />
             <For each={navItems}>
@@ -190,6 +194,7 @@ function AppShell(props: ParentProps) {
                   onClick={closeInboxForNavigation}
                 >
                   <Icon name={item.icon} size={22} />
+                  <span class="nav-caption">{item.label}</span>
                 </a>
               )}
             </For>

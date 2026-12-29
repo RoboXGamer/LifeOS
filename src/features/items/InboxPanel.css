@@ -214,11 +214,13 @@ button.inbox-item:hover:enabled {
   pointer-events: none;
 }
 
-.inbox-add:not(.inbox-add--filled, :focus-within, [data-preview="focus"] > *) > svg {
+.inbox-add:not(.inbox-add--filled, :focus-within, [data-preview="focus"] > *)
+  > svg {
   display: block;
 }
 
-.inbox-add:not(.inbox-add--filled, :focus-within, [data-preview="focus"] > *) :is(span, input) {
+.inbox-add:not(.inbox-add--filled, :focus-within, [data-preview="focus"] > *)
+  :is(span, input) {
   opacity: 0;
   cursor: pointer;
 }
@@ -271,4 +273,38 @@ button.inbox-item:hover:enabled {
   .inbox-account-prompt {
     margin-bottom: max(10px, env(safe-area-inset-bottom));
   }
+}
+
+.inbox-entry {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.inbox-entry > .inbox-item {
+  flex: 1;
+}
+.inbox-move {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 52px;
+  min-height: 44px;
+  color: var(--color-brand);
+  font: var(--type-meta);
+  border-radius: var(--radius-sm);
+}
+.inbox-move:focus-within {
+  outline: var(--focus-ring);
+}
+.inbox-move:has(:disabled) {
+  opacity: 0.5;
+}
+.inbox-move select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
 }

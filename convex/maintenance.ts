@@ -174,7 +174,11 @@ export const deletedItems = internalMutation({
     const next = itemIds.slice(10);
     for (const itemId of itemIds.slice(0, 10)) {
       if (await ctx.db.get("items", itemId)) continue;
-      const [comments, assignments, shares, revisions] = await Promise.all([
+      const batches = await Promise.all([
+        ctx.db
+          .query("itemTags")
+          .withIndex("by_itemId", (q) => q.eq("itemId", itemId))
+          .take(25),
         ctx.db
           .query("itemRevisions")
           .withIndex("by_itemId", (q) => q.eq("itemId", itemId))
@@ -192,14 +196,8 @@ export const deletedItems = internalMutation({
           .withIndex("by_sourceItemId", (q) => q.eq("sourceItemId", itemId))
           .take(25),
       ]);
-      for (const row of [...comments, ...assignments, ...shares, ...revisions])
-        await ctx.db.delete(row._id);
-      if (
-        [comments, assignments, shares, revisions].some(
-          (rows) => rows.length === 25,
-        )
-      )
-        next.push(itemId);
+      for (const row of batches.flat()) await ctx.db.delete(row._id);
+      if (batches.some((rows) => rows.length === 25)) next.push(itemId);
     }
     if (next.length)
       await ctx.scheduler.runAfter(0, internal.maintenance.deletedItems, {
