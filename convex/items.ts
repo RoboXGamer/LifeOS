@@ -433,7 +433,11 @@ export const listByArea = query({
 });
 
 export const listAgenda = query({
-  args: { workspaceId: v.id("workspaces"), date: v.string(), includeOverdue: v.optional(v.boolean()) },
+  args: {
+    workspaceId: v.id("workspaces"),
+    date: v.string(),
+    includeOverdue: v.optional(v.boolean()),
+  },
   returns: v.array(itemView),
   handler: async (ctx, { workspaceId, date, includeOverdue }) => {
     if (!(await findWorkspaceAccess(ctx, workspaceId))) return [];
@@ -464,7 +468,10 @@ export const listAgenda = query({
     const schedule = ctx.db
       .query("items")
       .withIndex("by_workspaceId_and_dueDate", (q) =>
-        q.eq("workspaceId", workspaceId).gte("dueDate", start).lt("dueDate", end),
+        q
+          .eq("workspaceId", workspaceId)
+          .gte("dueDate", start)
+          .lt("dueDate", end),
       )
       .filter((q) => q.eq(q.field("archived"), false));
     const [past, next] = await Promise.all([
@@ -1061,11 +1068,13 @@ export const remove = mutation({
       throw new Error("Type the Item title exactly to confirm deletion.");
     }
     for (const member of members) {
-      const links = await ctx.db
-        .query("itemTags")
-        .withIndex("by_itemId", (q) => q.eq("itemId", member._id))
-        .take(100);
-      for (const link of links) await ctx.db.delete("itemTags", link._id);
+      if (members.length <= 10) {
+        const links = await ctx.db
+          .query("itemTags")
+          .withIndex("by_itemId", (q) => q.eq("itemId", member._id))
+          .take(100);
+        for (const link of links) await ctx.db.delete("itemTags", link._id);
+      }
       await ctx.db.delete("items", member._id);
     }
     await ctx.scheduler.runAfter(0, internal.maintenance.deletedItems, {

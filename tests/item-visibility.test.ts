@@ -113,5 +113,44 @@ describe("Item visibility at Workspace capacity", () => {
     expect(
       await owner.query(api.items.listArchived, { workspaceId }),
     ).toHaveLength(500);
+
+    // Force the scheduled path and include links beyond the first batch.
+    vi.useFakeTimers();
+    try {
+      await t.run(async (ctx) => {
+        const createdAt = Date.now();
+        await ctx.db.patch("areas", areaId, { archived: true });
+        const tagId = await ctx.db.insert("tags", {
+          workspaceId,
+          name: "Test",
+          normalizedName: "test",
+          createdAt,
+        });
+        for (const itemId of [ids[0], ids[10], ids[499]]) {
+          await ctx.db.insert("itemTags", {
+            workspaceId,
+            itemId,
+            tagId,
+            createdAt,
+          });
+        }
+      });
+      await owner.mutation(api.areas.remove, {
+        areaId,
+        confirmation: "Health",
+      });
+      expect(
+        await t.run((ctx) => ctx.db.query("itemTags").collect()),
+      ).toHaveLength(3);
+      await t.finishAllScheduledFunctions(vi.runAllTimers, 100);
+      expect(
+        await t.run((ctx) => ctx.db.query("itemTags").collect()),
+      ).toHaveLength(0);
+      expect(await t.run((ctx) => ctx.db.query("tags").collect())).toHaveLength(
+        1,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

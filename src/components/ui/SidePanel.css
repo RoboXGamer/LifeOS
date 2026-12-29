@@ -148,7 +148,7 @@
   border-radius: 0;
 }
 .side-panel:not([data-docked])[data-side="left"] {
-  bottom: 68px;
+  bottom: var(--mobile-bar, 68px);
   z-index: var(--z-panel);
 }
 .side-panel:not([data-docked])[data-side="left"] .side-panel-surface {

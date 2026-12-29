@@ -15,6 +15,7 @@ import { createConnectionState, createQuery } from "../../convex";
 import { useWorkspaces } from "../workspaces/context";
 import { useItems, type ItemView } from "./context";
 import { useItemPanelRoute } from "./routing";
+import { itemInput } from "./board";
 import { itemIcon } from "./types";
 import { SidePanel } from "../../components/ui/SidePanel";
 import { InboxCapture } from "./InboxCapture";
@@ -45,14 +46,15 @@ export function InboxPanel(props: {
   const active = workspaces.activeWorkspace;
   const captureScope = () => destination()?.id ?? "";
   const failedCaptures = createFailedCaptures<string>(captureScope, "inbox");
-  const personal = () =>
+  const personal = createMemo(() =>
     workspaces.state.workspaces.filter(
       (workspace) =>
         !workspace.shared &&
         workspace.role === "owner" &&
         !workspace.id.startsWith("temp-"),
-    );
-  const destination = () => {
+    ),
+  );
+  const destination = createMemo(() => {
     const choices = personal();
     return (
       choices.find((workspace) => workspace.id === active()?.id) ??
@@ -65,7 +67,7 @@ export function InboxPanel(props: {
         undefined,
       )
     );
-  };
+  });
   createEffect(captureScope, (current, previous) => {
     if (!previous || current === previous) return;
     if (title().trim()) failedCaptures.add(previous, title().trim());
@@ -109,6 +111,48 @@ export function InboxPanel(props: {
         rememberPersonal(workspaceId);
     },
   );
+
+  const destinations = createMemo(() =>
+    items
+      .areas()
+      .filter(
+        (area) =>
+          area.workspaceId === active()?.id &&
+          !area.archived &&
+          !area._id.startsWith("temp-"),
+      ),
+  );
+  const move = async (id: string, target: string) => {
+    if (!target || opening() || !inPersonalWorkspace()) return;
+    const item = items.itemById(id);
+    const area = destinations().find((area) => area._id === target);
+    if (
+      !item ||
+      !area ||
+      item.parentId ||
+      item.areaId ||
+      item.archived ||
+      item.workspaceId !== area.workspaceId
+    ) {
+      setOpenError("Item or Area changed. Choose a destination again.");
+      return;
+    }
+    setOpenError("");
+    if (!item.type) {
+      props.onClose(false);
+      panel.update({ item: item._id, mode: "edit", area: area._id });
+      return;
+    }
+    setOpening(true);
+    try {
+      await items.updateItem(item._id, {
+        ...itemInput(item),
+        areaId: area._id,
+      });
+    } finally {
+      setOpening(false);
+    }
+  };
 
   const openItem = async (item: ItemView) => {
     if (opening() || item._id.startsWith("temp-")) return;
@@ -234,7 +278,9 @@ export function InboxPanel(props: {
         </Show>
         <InboxCapture
           id="quick-capture"
-          inputRef={(element) => { captureInput = element; }}
+          inputRef={(element) => {
+            captureInput = element;
+          }}
           value={title()}
           onInput={setTitle}
           onCapture={capture}
@@ -282,45 +328,83 @@ export function InboxPanel(props: {
         <div class="inbox-list">
           <For each={inboxItems()} keyed={items.key}>
             {(item) => (
-              <button
-                type="button"
-                data-motion-key={items.key(item())}
-                class="inbox-item"
-                data-drag-item={item()._id}
-                disabled={opening() || item()._id.startsWith("temp-")}
-                draggable={
-                  inPersonalWorkspace() && !item()._id.startsWith("temp-")
-                    ? "true"
-                    : "false"
-                }
-                title={
-                  inPersonalWorkspace()
-                    ? undefined
-                    : `Open in ${destination()?.name ?? "personal workspace"}`
-                }
-                onDragStart={(event) => {
-                  if (!inPersonalWorkspace()) {
-                    event.preventDefault();
-                    return;
+              <div class="inbox-entry" data-motion-key={items.key(item())}>
+                <button
+                  type="button"
+                  class="inbox-item"
+                  data-drag-item={item()._id}
+                  disabled={opening() || item()._id.startsWith("temp-")}
+                  draggable={
+                    inPersonalWorkspace() && !item()._id.startsWith("temp-")
+                      ? "true"
+                      : "false"
                   }
-                  setDragging(true);
-                }}
-                onDragEnd={() => setDragging(false)}
-                onClick={() => void openItem(item())}
-              >
-                <span>
-                  <Icon name={itemIcon(item().type)} size={17} />
-                </span>
-                <div>
-                  <strong>{item().title}</strong>
-                  <small>
-                    {item().type
-                      ? `${item().type} · ready to organize`
-                      : "Unsorted · choose a type when ready"}
-                  </small>
-                </div>
-                <Icon name="chevronRight" size={16} />
-              </button>
+                  title={
+                    inPersonalWorkspace()
+                      ? undefined
+                      : `Open in ${destination()?.name ?? "personal workspace"}`
+                  }
+                  onDragStart={(event) => {
+                    if (!inPersonalWorkspace()) {
+                      event.preventDefault();
+                      return;
+                    }
+                    setDragging(true);
+                  }}
+                  onDragEnd={() => setDragging(false)}
+                  onClick={() => void openItem(item())}
+                >
+                  <span>
+                    <Icon name={itemIcon(item().type)} size={17} />
+                  </span>
+                  <div>
+                    <strong>{item().title}</strong>
+                    <small>
+                      {item().type
+                        ? `${item().type} · ready to organize`
+                        : "Unsorted · choose a type when ready"}
+                    </small>
+                  </div>
+                  <Show
+                    when={
+                      props.docked ||
+                      !inPersonalWorkspace() ||
+                      !destinations().length
+                    }
+                  >
+                    <Icon name="chevronRight" size={16} />
+                  </Show>
+                </button>
+                <Show
+                  when={
+                    !props.docked &&
+                    inPersonalWorkspace() &&
+                    destinations().length > 0
+                  }
+                >
+                  <label class="inbox-move">
+                    <Icon name="folder" size={18} /> Move
+                    <select
+                      aria-label={"Move " + item().title + " to Area"}
+                      disabled={opening() || item()._id.startsWith("temp-")}
+                      onChange={(e) => {
+                        const target = e.currentTarget.value;
+                        e.currentTarget.value = "";
+                        void move(item()._id, target);
+                      }}
+                    >
+                      <option value="" disabled selected>
+                        Choose an Area
+                      </option>
+                      <For each={destinations()}>
+                        {(area) => (
+                          <option value={area._id}>{area.name}</option>
+                        )}
+                      </For>
+                    </select>
+                  </label>
+                </Show>
+              </div>
             )}
           </For>
         </div>
