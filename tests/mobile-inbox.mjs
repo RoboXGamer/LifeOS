@@ -41,6 +41,7 @@ try {
   await field("Type").selectOption("Task");
   await field("Area").selectOption("");
   await editor.getByRole("button", { name: "Save changes" }).tap();
+  await editor.locator("[data-edit-item]").waitFor();
   await button("Close inspector").tap();
   await button("Inbox").tap();
   await page
