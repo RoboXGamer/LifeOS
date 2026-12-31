@@ -129,6 +129,16 @@
   }
 }
 
+.area-card-heading {
+  min-width: 0;
+
+  small {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
 .areas-grid:not(.view-list) .area-item::before,
 .area-edit-preview::before {
   content: "";

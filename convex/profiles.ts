@@ -1,3 +1,4 @@
+import { components, internal } from "./_generated/api";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { authComponent } from "./auth";
@@ -7,6 +8,7 @@ import { cleanUsername, defaultTags } from "./lib/validation";
 export const linkAnonymousAccount = internalMutation({
   args: {
     anonymousAuthUserId: v.string(),
+    discard: v.optional(v.boolean()),
     permanentAuthUserId: v.string(),
     username: v.union(v.string(), v.null()),
     email: v.union(v.string(), v.null()),
@@ -19,7 +21,12 @@ export const linkAnonymousAccount = internalMutation({
         q.eq("authUserId", args.anonymousAuthUserId),
       )
       .unique();
-    if (!anonymousProfile) return null;
+    if (
+      !anonymousProfile ||
+      !anonymousProfile.isAnonymous ||
+      args.anonymousAuthUserId === args.permanentAuthUserId
+    )
+      return null;
 
     const permanentProfile = await ctx.db
       .query("profiles")
@@ -31,6 +38,25 @@ export const linkAnonymousAccount = internalMutation({
     const username = args.username ? cleanUsername(args.username) : undefined;
     const email = args.email?.trim().toLowerCase() || undefined;
 
+    if (permanentProfile?.suspended) throw Error("This account is suspended.");
+    if (args.discard) {
+      // Only the authenticated guest's personal data, after successful sign-in.
+      const owned = await ctx.db
+        .query("workspaces")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", anonymousProfile._id))
+        .collect();
+      if (owned.some((w) => w.shared))
+        throw Error("Shared Workspaces must be kept.");
+      for (const workspace of owned) {
+        await ctx.db.delete("workspaces", workspace._id);
+        await ctx.scheduler.runAfter(0, internal.maintenance.deletedWorkspace, {
+          workspaceId: workspace._id,
+          stage: 0,
+        });
+      }
+      await ctx.db.delete("profiles", anonymousProfile._id);
+      return null;
+    }
     if (!permanentProfile) {
       await ctx.db.patch("profiles", anonymousProfile._id, {
         authUserId: args.permanentAuthUserId,
@@ -216,7 +242,10 @@ export const changeUsername = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const profile = await requireProfile(ctx);
+    if (profile.isAnonymous)
+      throw Error("Create an account before changing username.");
     const username = cleanUsername(args.username);
+    if (profile.normalizedUsername === username) return null;
     const now = Date.now();
     const cooldown = 7 * 24 * 60 * 60 * 1000;
     if (
@@ -237,6 +266,28 @@ export const changeUsername = mutation({
     if (existing && existing._id !== profile._id) {
       throw new Error("That username is already taken.");
     }
+    const taken = await ctx.runQuery(components.betterAuth.adapter.findOne, {
+      model: "user",
+      where: [{ field: "username", value: username }],
+    });
+    if (taken && String(taken._id) !== profile.authUserId)
+      throw Error("That username is already taken.");
+    const updatedUser = await ctx.runMutation(
+      components.betterAuth.adapter.updateOne,
+      {
+        input: {
+          model: "user",
+          where: [{ field: "_id", value: profile.authUserId }],
+          update: {
+            username,
+            displayUsername: username,
+            name: username,
+            updatedAt: now,
+          },
+        },
+      },
+    );
+    if (!updatedUser) throw new Error("Could not update the sign-in account.");
     await ctx.db.patch("profiles", profile._id, {
       username,
       normalizedUsername: username,

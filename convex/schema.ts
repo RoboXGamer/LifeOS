@@ -3,6 +3,7 @@ import { itemRelations } from "./lib/validators";
 import { v } from "convex/values";
 import {
   boardConfig,
+  checkInPlan,
   financialState,
   itemStatus,
   itemType,
@@ -47,6 +48,7 @@ export default defineSchema({
   areas: defineTable({
     // Existing local records can retain legacy values. No new writes.
     repository: v.optional(v.string()),
+    checkIn: v.optional(checkInPlan),
     board: v.optional(boardConfig),
     workspaceId: v.id("workspaces"),
     name: v.string(),

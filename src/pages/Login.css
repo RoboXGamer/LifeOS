@@ -79,7 +79,7 @@
   font-weight: var(--font-weight-strong);
 }
 
-.login-card input {
+.login-card :is(input, select) {
   min-width: 0;
   height: 42px;
   border: 1px solid var(--color-border);
@@ -90,7 +90,7 @@
   font-size: 0.74rem;
 }
 
-.login-card input:focus {
+.login-card :is(input, select):focus {
   border-color: color-mix(in srgb, var(--color-purple) 55%, white);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-purple) 10%, transparent);
 }

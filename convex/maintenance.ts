@@ -146,6 +146,30 @@ export const deletedWorkspace = internalMutation({
           .query("itemRevisions")
           .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
           .take(batch),
+      // Append stages so in-flight scheduled jobs keep their meaning.
+      () =>
+        ctx.db
+          .query("itemTags")
+          .withIndex("by_workspaceId_and_itemId", (q) =>
+            q.eq("workspaceId", workspaceId),
+          )
+          .take(batch),
+      // Also support guest discard, where the Workspace is detached immediately.
+      () =>
+        ctx.db
+          .query("items")
+          .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+          .take(batch),
+      () =>
+        ctx.db
+          .query("areas")
+          .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+          .take(batch),
+      () =>
+        ctx.db
+          .query("tags")
+          .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+          .take(batch),
     ];
     const rows = await tables[stage]?.();
     if (!rows) return;

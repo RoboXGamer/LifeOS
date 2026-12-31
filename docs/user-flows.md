@@ -44,4 +44,9 @@ Open `/app` to start with an anonymous account and a default Workspace. Use a de
 
 1. Open the sidebar avatar menu to create, rename, or switch Workspaces. Areas and Tags follow the selected Workspace. From a shared Workspace, Inbox shows a private Workspace and saves captures there. Open a captured Item to view it in its personal Workspace.
 2. From the avatar menu, open the account screen. Create a permanent account with a username, email, and password, or sign in using your username or email.
-3. After creating a permanent account, confirm your captured Items and Workspaces carry over. The [launch plan](../PLAN.md#accounts-and-public-entry) tracks account conversion verification and the remaining existing-account import-or-discard flow.
+3. After creating a permanent account, confirm your captured Items and Workspaces carry over. When signing in to an existing account, choose to import guest Workspaces separately or discard them. Discard asks for confirmation and runs after successful sign-in.
+4. From the account screen, change your username or sign out. You can change your username once every seven days. Sign in with the new username or your existing email.
+
+## Check in on an Area
+
+In an active personal Area, open **Set a check-in** and choose an interval. The Area list shows when the check-in is due. Use **Mark checked in** to record a review and start a new interval. You can pause, resume, or turn check-ins off at any time.

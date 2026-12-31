@@ -60,7 +60,15 @@ export const workspaceDoc = v.object({
   updatedAt: v.number(),
 });
 
+export const checkInPlan = v.object({
+  days: v.union(v.literal(7), v.literal(14), v.literal(30)),
+  nextAt: v.number(),
+  lastAt: v.optional(v.number()),
+  paused: v.optional(v.boolean()),
+});
 export const areaDoc = v.object({
+  checkIn: v.optional(checkInPlan),
+
   repository: v.optional(v.string()),
   board: v.optional(boardConfig),
   _id: v.id("areas"),

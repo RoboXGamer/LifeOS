@@ -252,3 +252,20 @@
   box-shadow: var(--shadow-xs);
   font-weight: var(--font-weight-bold);
 }
+.area-review {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.area-review summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.area-review-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding-block: 8px;
+}

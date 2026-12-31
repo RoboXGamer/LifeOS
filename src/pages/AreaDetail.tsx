@@ -44,6 +44,7 @@ import {
   compactDateLabel,
 } from "../features/items/dates";
 import { useWorkspaces } from "../features/workspaces/context";
+import { AreaReview } from "../features/AreaReview";
 
 const views = ["table", "board", "calendar"] as const;
 type View = (typeof views)[number];
@@ -330,6 +331,9 @@ export default function AreaDetail() {
                     {(description) => (
                       <p class="area-description">{description()}</p>
                     )}
+                  </Show>
+                  <Show when={personal() && workspace.activeWorkspace()?.role === "owner"}>
+                    <AreaReview area={currentArea()} />
                   </Show>
                 </header>
                 <Show when={error()}>
