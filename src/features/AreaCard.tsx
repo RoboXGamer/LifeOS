@@ -45,6 +45,7 @@ export function AreaArtwork(props: { icon: IconName }) {
 
 export function AreaCard(props: {
   name: string;
+  reviewStatus?: string;
   color: string;
   icon: IconName;
   href: string;
@@ -83,6 +84,7 @@ export function AreaCard(props: {
         onDragEnd={props.onDragEnd}
         href={props.href}
         aria-label={`Open ${props.name}`}
+        aria-description={props.reviewStatus || undefined}
         aria-disabled={props.pending ? "true" : undefined}
         onClick={(event) => {
           if (props.pending) event.preventDefault();
@@ -90,7 +92,12 @@ export function AreaCard(props: {
       />
       <AreaArtwork icon={props.icon} />
       <div class="area-title">
-        <h3 title={props.name}>{props.name}</h3>
+        <div class="area-card-heading">
+          <h3 title={props.name}>{props.name}</h3>
+          <Show when={props.reviewStatus}>
+            <small>{props.reviewStatus}</small>
+          </Show>
+        </div>
         <div class="area-actions">
           <Show when={props.onMove}>
             <For each={[-1, 1]}>

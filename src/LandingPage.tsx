@@ -117,6 +117,10 @@ export function LandingPage() {
             </span>
             <span>Life OS</span>
           </a>
+          <div class="landing-account-links">
+            <a href="/app/login?mode=signin">Sign in</a>
+            <a href="/app/areas">Try Life OS</a>
+          </div>
         </nav>
       </header>
 

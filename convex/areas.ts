@@ -265,3 +265,46 @@ export const remove = mutation({
     return null;
   },
 });
+
+export const review = mutation({
+  args: {
+    areaId: v.id("areas"),
+    choice: v.union(
+      v.literal(7),
+      v.literal(14),
+      v.literal(30),
+      v.literal("check"),
+      v.literal("pause"),
+      v.literal("resume"),
+      v.literal("off"),
+    ),
+    expectedUpdatedAt: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { area, workspace } = await requireAreaOwner(ctx, args.areaId);
+    if (area.archived || workspace.shared || workspace.archived)
+      throw Error("Choose an active personal Area.");
+    if (area.updatedAt !== args.expectedUpdatedAt)
+      throw Error("Area changed. Review the new settings and try again.");
+    const now = Date.now();
+    const previous = area.checkIn;
+    const { choice } = args;
+    const days = typeof choice === "number" ? choice : previous?.days;
+    if (!days) throw Error("Set a check-in interval first.");
+    const checkIn =
+      choice === "off"
+        ? undefined
+        : {
+            days,
+            lastAt: choice === "check" ? now : previous?.lastAt,
+            paused: choice === "pause",
+            nextAt:
+              choice === "pause" && previous
+                ? previous.nextAt
+                : now + days * 86_400_000,
+          };
+    await ctx.db.patch("areas", area._id, { checkIn, updatedAt: now });
+    return null;
+  },
+});

@@ -257,7 +257,7 @@ export const remove = mutation({
       throw new Error("Type the Workspace name exactly to confirm deletion.");
     }
 
-    const [areas, items, tags, itemTags] = await Promise.all([
+    const [areas, items, tags] = await Promise.all([
       ctx.db
         .query("areas")
         .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspace._id))
@@ -270,22 +270,15 @@ export const remove = mutation({
         .query("tags")
         .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspace._id))
         .take(501),
-      ctx.db
-        .query("itemTags")
-        .withIndex("by_workspaceId_and_itemId", (q) =>
-          q.eq("workspaceId", workspace._id),
-        )
-        .take(501),
     ]);
     if (
       areas.length > 500 ||
       items.length > 500 ||
-      tags.length > 500 ||
-      itemTags.length > 500
+      tags.length > 500
     ) {
       throw new Error("This Workspace is too large for immediate deletion.");
     }
-    for (const link of itemTags) await ctx.db.delete("itemTags", link._id);
+    // Tag associations can outnumber Items. Delete them in the scheduled cleanup.
     for (const item of items) await ctx.db.delete("items", item._id);
     for (const tag of tags) await ctx.db.delete("tags", tag._id);
     for (const area of areas) await ctx.db.delete("areas", area._id);

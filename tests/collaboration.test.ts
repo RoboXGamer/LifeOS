@@ -736,6 +736,174 @@ describe("Workspace collaboration", () => {
     ).toEqual(["Due assignment"]);
   });
 
+  test("101 children follow the parent on moves, archive, restore and deletion", async () => {
+    const { t, owner, privateId } = await fixture();
+    const areaId = await owner.mutation(api.areas.create, {
+      workspaceId: privateId,
+      name: "Home",
+      icon: "folder",
+      color: "#534bd4",
+    });
+    const parentId = await owner.mutation(api.items.create, {
+      ...task(privateId, "Root"),
+      areaId,
+    });
+    const children = [];
+    for (let n = 0; n < 101; n++)
+      children.push(
+        await owner.mutation(api.items.create, {
+          ...task(privateId, "Child " + n),
+          parentId,
+        }),
+      );
+    const parent = await t.run((ctx) => ctx.db.get(parentId));
+    const { workspaceId, ...fields } = task(privateId, "Root");
+    await owner.mutation(api.items.update, {
+      itemId: parentId,
+      expectedUpdatedAt: parent!.updatedAt,
+      ...fields,
+    });
+    const active = () => owner.query(api.items.list, { workspaceId });
+    expect((await active()).every((row) => row.areaId === null)).toBe(true);
+    const archive = (itemId: Id<"items">, archived: boolean) =>
+      owner.mutation(api.items.setArchived, { itemId, archived });
+    await archive(parentId, true);
+    expect(await active()).toHaveLength(0);
+    await archive(children[100], false);
+    expect(await active()).toHaveLength(102);
+    await archive(children[0], true);
+    await archive(children[1], true);
+    await archive(children[0], false);
+    expect(await active()).toHaveLength(101);
+    await archive(parentId, true);
+    expect(
+      (await owner.query(api.items.removalImpact, { itemId: parentId }))
+        .itemCount,
+    ).toBe(102);
+    await owner.mutation(api.items.remove, {
+      itemId: parentId,
+      confirmation: "Root",
+    });
+    expect(await t.run((ctx) => ctx.db.query("items").collect())).toHaveLength(
+      0,
+    );
+  });
+  test("Workspace cleanup drains more than 500 tag links without hiding a size limit", async () => {
+    vi.useFakeTimers();
+    const { owner, t, privateId: workspaceId } = await fixture();
+    await owner.mutation(api.workspaces.create, { name: "Second" });
+    const tags = Array.from({ length: 12 }, (_, i) => "tag" + i);
+    for (let i = 0; i < 42; i++)
+      await owner.mutation(api.items.create, {
+        ...task(workspaceId, "Row " + i),
+        tags,
+      });
+    expect(
+      await t.run((ctx) => ctx.db.query("itemTags").collect()),
+    ).toHaveLength(504);
+    await owner.mutation(api.workspaces.setArchived, {
+      workspaceId,
+      archived: true,
+    });
+    expect(
+      (await owner.query(api.workspaces.removalImpact, { workspaceId }))
+        .tooLarge,
+    ).toBe(false);
+    await owner.mutation(api.workspaces.remove, {
+      workspaceId,
+      confirmation: "Owner private",
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(
+      await t.run((ctx) => ctx.db.query("itemTags").collect()),
+    ).toHaveLength(0);
+  });
+  test("personal check-ins are opt-in, private, pausable and independent of task edits", async () => {
+    vi.useFakeTimers();
+    const { owner, outsider, privateId: workspaceId } = await fixture();
+    const areaId = await owner.mutation(api.areas.create, {
+      workspaceId,
+      name: "Family",
+      color: "#4433cc",
+      icon: "folder",
+    });
+    const read = async () => (await owner.query(api.areas.get, { areaId }))!;
+    const original = await read();
+    expect(original.checkIn).toBeUndefined();
+    const params = {
+      areaId,
+      choice: 7 as const,
+      expectedUpdatedAt: original.updatedAt,
+    };
+    await expect(outsider.mutation(api.areas.review, params)).rejects.toThrow();
+    vi.advanceTimersByTime(10);
+    await owner.mutation(api.areas.review, params);
+    await expect(owner.mutation(api.areas.review, params)).rejects.toThrow(
+      "Area changed",
+    );
+    expect((await read()).checkIn?.nextAt).toBe(Date.now() + 7 * 86400000);
+    const review = async (choice: "check" | "pause" | "resume" | "off") => {
+      vi.advanceTimersByTime(20);
+      await owner.mutation(api.areas.review, {
+        areaId,
+        choice,
+        expectedUpdatedAt: (await read()).updatedAt,
+      });
+      return (await read()).checkIn;
+    };
+    const checked = await review("check");
+    expect(checked?.lastAt).toBe(Date.now());
+    await owner.mutation(api.items.create, {
+      ...task(workspaceId, "Phone"),
+      areaId,
+    });
+    expect((await read()).checkIn).toEqual(checked);
+    expect((await review("pause"))?.paused).toBe(true);
+    expect((await review("resume"))?.lastAt).toBe(checked?.lastAt);
+    expect(await review("off")).toBeUndefined();
+  });
+  test.each([false, true])(
+    "existing sign-in respects guest disposition discard=%s",
+    async (discard) => {
+      vi.useFakeTimers();
+      const { t, owner, privateId } = await fixture();
+      await t.run((ctx) =>
+        ctx.db.insert("profiles", {
+          authUserId: "guest",
+          isAnonymous: true,
+          role: "user",
+          suspended: false,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        }),
+      );
+      const guest = t.withIdentity({ subject: "guest" });
+      const workspaceId = await guest.mutation(api.workspaces.create, {
+        name: "Guest space",
+      });
+      const id = await guest.mutation(api.items.create, {
+        ...task(workspaceId, "Guest note"),
+        tags: ["blue"],
+      });
+      await t.mutation(internal.profiles.linkAnonymousAccount, {
+        anonymousAuthUserId: "guest",
+        permanentAuthUserId: "owner1",
+        username: "owner1",
+        email: null,
+        discard,
+      });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(await guest.query(api.items.list, { workspaceId })).toHaveLength(
+        0,
+      );
+      expect(await owner.query(api.items.list, { workspaceId })).toHaveLength(
+        discard ? 0 : 1,
+      );
+      expect(Boolean(await t.run((ctx) => ctx.db.get(id)))).toBe(!discard);
+      expect(await t.run((ctx) => ctx.db.get(privateId))).not.toBeNull();
+    },
+  );
+
   test("AI assistance requires authorization and sends only confirmed shared Task context", async () => {
     const { owner, outsider, sharedId } = await fixture();
     vi.stubEnv(

@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { api } from "../../convex/_generated/api";
 import { authClient } from "../auth/client";
 import { useAuthState } from "../auth/context";
-import { createConnectionState, createQuery, toError } from "../convex";
-import { Notice } from "../components/ui";
+import { createConnectionState, createMutation, createQuery, toError } from "../convex";
+import { Button, Notice } from "../components/ui";
 import "./Login.css";
 
 export default function Login() {
@@ -14,7 +14,12 @@ export default function Login() {
   const fromWorkspaces = () => location.query.from === "workspaces";
   const auth = useAuthState();
   const profile = createQuery(api.profiles.current, {}, {});
-  const [mode, setMode] = createSignal<"signup" | "signin">("signup");
+  const [mode, setMode] = createSignal<"signup" | "signin">(
+    location.query.mode === "signin" ? "signin" : "signup",
+  );
+  const [guest, setGuest] = createSignal("");
+  const changeName = createMutation(api.profiles.changeUsername);
+  const [notice, setNotice] = createSignal("");
   const [identifier, setIdentifier] = createSignal("");
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
@@ -45,13 +50,29 @@ export default function Login() {
           throw new Error(result.error.message ?? "Account creation failed.");
         }
       } else {
+        if (!guest())
+          throw Error("Choose what to do with your guest Workspaces.");
+        if (
+          guest() === "discard" &&
+          !confirm(
+            "Permanently delete all guest Workspaces and their Items after successful sign-in? This cannot be undone.",
+          )
+        )
+          return;
+        const fetchOptions = {
+          query: {
+            guest: guest() === "discard" ? "discard-confirmed" : "import",
+          },
+        };
         const login = identifier().trim().toLowerCase();
         const result = login.includes("@")
           ? await authClient.signIn.email({
+              fetchOptions,
               email: login,
               password: password(),
             })
           : await authClient.signIn.username({
+              fetchOptions,
               username: login,
               password: password(),
             });
@@ -84,6 +105,67 @@ export default function Login() {
             <p>
               Your Life OS belongs to @{profile()?.username ?? "your account"}.
             </p>
+            <Show when={error()}>
+              {(e) => <Notice tone="error">{e()}</Notice>}
+            </Show>
+            <Show when={notice()}>
+              <p role="status">{notice()}</p>
+            </Show>
+            <form
+              onSubmit={async (event) => {
+                event.preventDefault();
+                setError(null);
+                setNotice("");
+                const username = String(
+                  new FormData(event.currentTarget).get("username"),
+                )
+                  .trim()
+                  .toLowerCase();
+                try {
+                  await changeName({ username });
+                  setNotice(
+                    "Username saved. Use it the next time you sign in.",
+                  );
+                } catch (e) {
+                  setError(toError(e).message);
+                }
+              }}
+            >
+              <label>
+                <span>Username · change once every 7 days</span>
+                <input
+                  required
+                  name="username"
+                  autocomplete="username"
+                  minlength="3"
+                  maxlength="30"
+                  value={profile()?.username ?? ""}
+                />
+              </label>
+              <button disabled={changeName.pending()} type="submit">
+                Save username
+              </button>
+            </form>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy()}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const result = await authClient.signOut();
+                  if (result.error)
+                    throw Error(result.error.message ?? "Could not sign out.");
+                  window.location.replace("/");
+                } catch (e) {
+                  setError(toError(e).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Sign out
+            </Button>
             <a
               href={
                 fromWorkspaces()
@@ -102,7 +184,7 @@ export default function Login() {
           <p>
             {mode() === "signup"
               ? "Create an account and keep this profile, its Workspaces, and all your Items."
-              : "Sign in with your username or email. This anonymous Workspace will be preserved separately."}
+              : "Sign in with your username or email. Choose what happens to your guest data."}
           </p>
 
           <div class="login-tabs">
@@ -180,6 +262,22 @@ export default function Login() {
                 onInput={(event) => setPassword(event.currentTarget.value)}
               />
             </label>
+            <Show when={mode() === "signin"}>
+              <label>
+                <span>Guest Workspaces</span>
+                <select
+                  required
+                  value={guest()}
+                  onChange={(event) => setGuest(event.currentTarget.value)}
+                >
+                  <option value="">Choose what to keep</option>
+                  <option value="import">Import as separate Workspaces</option>
+                  <option value="discard">
+                    Delete guest data after sign-in
+                  </option>
+                </select>
+              </label>
+            </Show>
             <button type="submit" disabled={busy()}>
               {busy()
                 ? "Please wait…"

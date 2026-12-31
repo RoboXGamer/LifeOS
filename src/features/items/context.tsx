@@ -1,6 +1,7 @@
 import {
   action,
   createContext,
+  createMemo,
   createOptimisticStore,
   createSignal,
   useContext,
@@ -368,7 +369,10 @@ export function ItemProvider(props: ParentProps) {
     const source = archived ? activeItems : archivedItems;
     const targetIds = new Set<Id<"items">>();
     const selected = source.find((item) => item._id === itemId);
-    if (archived && selected?.parentId) {
+    if (
+      selected?.parentId &&
+      (archived || !source.some((row) => row._id === selected.parentId))
+    ) {
       targetIds.add(selected._id);
     } else {
       const rootId = selected?.parentId ?? selected?._id;
@@ -410,20 +414,39 @@ export function ItemProvider(props: ParentProps) {
     }
   });
 
+  const visibleItems = createMemo(() =>
+    identity.rows(
+      activeItems.filter((item) => item.workspaceId === activeWorkspaceId()),
+    ),
+  );
+  const visibleArchive = createMemo(() =>
+    archivedItems.filter((item) => item.workspaceId === activeWorkspaceId()),
+  );
+  const byId = createMemo(
+    () =>
+      new Map<string, ItemView>(
+        [...visibleArchive(), ...visibleItems()].map((row) => [row._id, row]),
+      ),
+  );
+  const byParent = createMemo(() => {
+    const buckets = new Map<ItemView["parentId"], ItemView[]>();
+    for (const item of visibleItems()) {
+      const list = buckets.get(item.parentId);
+      if (list) list.push(item);
+      else buckets.set(item.parentId, [item]);
+    }
+    return buckets;
+  });
   const model: ItemModel = {
     get activeItems() {
-      return identity.rows(
-        activeItems.filter((item) => item.workspaceId === activeWorkspaceId()),
-      );
+      return visibleItems();
     },
     ready: () =>
       activeSource.ready() && areaSource.ready() && tagSource.ready(),
     archiveReady: archivedSource.ready,
     key: identity.key,
     get archivedItems() {
-      return archivedItems.filter(
-        (item) => item.workspaceId === activeWorkspaceId(),
-      );
+      return visibleArchive();
     },
     areas: () => areaSource() ?? [],
     tags: () => tagSource() ?? [],
@@ -437,29 +460,9 @@ export function ItemProvider(props: ParentProps) {
         ),
       ),
     inboxItems: () =>
-      identity
-        .rows(activeItems)
-        .filter(
-          (item) =>
-            item.workspaceId === activeWorkspaceId() &&
-            item.areaId === null &&
-            item.parentId === null,
-        ),
-    itemById: (itemId) =>
-      itemId
-        ? (identity
-            .rows(activeItems)
-            .find(
-              (item) =>
-                item._id === itemId && item.workspaceId === activeWorkspaceId(),
-            ) ??
-          archivedItems.find(
-            (item) =>
-              item._id === itemId && item.workspaceId === activeWorkspaceId(),
-          ))
-        : undefined,
-    childrenOf: (itemId) =>
-      identity.rows(activeItems).filter((item) => item.parentId === itemId),
+      (byParent().get(null) ?? []).filter((item) => !item.areaId),
+    itemById: (id) => (id ? byId().get(id) : undefined),
+    childrenOf: (id) => byParent().get(id) ?? [],
     quickCapture,
     createItem,
     updateItem,

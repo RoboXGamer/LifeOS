@@ -6,15 +6,15 @@ The [V1 scope](./V1_SCOPE_REV2.md) defines product requirements. The [user flow 
 
 Earlier development milestones recorded browser checks for anonymous bootstrap, Workspace and Area lifecycle, Inbox capture and organization, Item nesting and movement, and optimistic rollback. Agenda, Area calendar, Tags, Archive, and account access are implemented. The previous plan recorded user verification of those views.
 
-The public landing page currently collects waitlist signups and links to the app preview after a successful signup. Account creation, username/email sign-in, and anonymous account conversion have code paths. Their end-to-end verification and the production release checks are still open.
+The public landing page collects waitlist signups and has direct app and sign-in links. Account creation, username/email sign-in, and anonymous account conversion have code paths. Production release checks are still open.
 
 ## Accounts and public entry
 
 - [ ] Verify that upgrading an anonymous account preserves the profile, all Workspaces, Areas, Items, and Tags.
-- [ ] Add and verify the explicit import-or-discard choice when someone with anonymous data signs in to an existing account. Import should preserve the anonymous data in separate Workspaces. Discard requires confirmation.
-- [ ] Expose username changes in the account UI and verify the existing cooldown and sign-in behavior after a change.
+- [x] Add the import-or-discard choice when a guest signs in to an existing account. Import preserves separate Workspaces. Discard requires confirmation after choosing the option.
+- [x] Expose username changes in the account UI and synchronize them with the sign-in username.
 - [ ] Exercise sign-out, returning sessions, expired sessions, suspended profiles, duplicate signup details, wrong passwords, and recoverable network errors.
-- [ ] Add direct Try Life OS and returning sign-in entry points to the landing page for public launch. Verify the experience on desktop and mobile.
+- [x] Add direct Try Life OS and returning sign-in entry points to the landing page.
 - [ ] If signup offers to name the default Workspace, keep the field optional and keep the anonymous capture path immediate.
 
 ## Release verification

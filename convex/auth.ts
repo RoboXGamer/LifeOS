@@ -23,11 +23,14 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
     },
     plugins: [
       anonymous({
-        onLinkAccount: async ({ anonymousUser, newUser }) => {
+        onLinkAccount: async ({ anonymousUser, newUser, ctx: request }) => {
           if (!("runMutation" in ctx)) {
             throw new Error("Account linking requires an action context.");
           }
           await ctx.runMutation(internal.profiles.linkAnonymousAccount, {
+            discard:
+              request.path.startsWith("/sign-in/") &&
+              request.query?.guest === "discard-confirmed",
             anonymousAuthUserId: anonymousUser.user.id,
             permanentAuthUserId: newUser.user.id,
             username:

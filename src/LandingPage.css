@@ -115,6 +115,18 @@
     transform 0.18s ease,
     box-shadow 0.18s ease;
 }
+.landing-account-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.5rem, 3vw, 1.5rem);
+  margin-inline-start: auto;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.landing-account-links a {
+  color: var(--landing-ink);
+  font-weight: 700;
+}
 .landing-button,
 .landing-secondary {
   padding-block: var(--space-sm);

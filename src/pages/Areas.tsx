@@ -25,6 +25,7 @@ import {
 } from "../components/ui";
 import { createMutation, createQuery, userError } from "../convex";
 import { useWorkspaces } from "../features/workspaces/context";
+import { reviewLabel, useReviewClock } from "../features/AreaReview";
 import { AreaArtwork, AreaCard, AreaViewToggle } from "../features/AreaCard";
 import { FailedCaptures } from "../components/ui/failedCaptures";
 import {
@@ -68,6 +69,7 @@ import { createIdentity } from "../features/optimisticIdentity";
 
 export default function Areas() {
   const workspaces = useWorkspaces();
+  const now = useReviewClock();
   const [view, setView] = createSignal<"grid" | "list">("grid");
   const [error, setError] = createSignal<string | null>(null);
 
@@ -227,6 +229,11 @@ export default function Areas() {
                     motionKey={identity.key(area())}
                     href={`/app/areas/${area()._id}`}
                     name={area().name}
+                    reviewStatus={
+                      workspaces.activeWorkspace()?.shared === false
+                        ? reviewLabel(area(), now())
+                        : undefined
+                    }
                     icon={area().icon as IconName}
                     color={area().color}
                     pending={area()._id.startsWith("temp-")}

@@ -234,7 +234,7 @@ async function family(ctx: DatabaseCtx, item: Doc<"items">) {
   const children = await ctx.db
     .query("items")
     .withIndex("by_parentId", (q) => q.eq("parentId", rootId))
-    .take(100);
+    .collect();
   return { root, children };
 }
 
@@ -1008,7 +1008,10 @@ export const setArchived = mutation({
   handler: async (ctx, args) => {
     const { item } = await requireItemOwner(ctx, args.itemId);
     const { root, children } = await family(ctx, item);
-    const members = item.parentId ? [item] : [root, ...children];
+    const members =
+      item.parentId && (args.archived || !root.archived)
+        ? [item]
+        : [root, ...children];
     const now = Date.now();
     for (const member of members) {
       await ctx.db.patch("items", member._id, {
